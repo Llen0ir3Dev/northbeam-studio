@@ -5,6 +5,8 @@ All notable changes to Northbeam Studio are documented here. The format follows 
 ## [Unreleased]
 
 ### In development
+- Centralized design token specification (`docs/DESIGN_TOKENS.md`) and PRISM design tokens applied in the Compose theme.
+- UI specification document (`docs/UI_SPECIFICATION.md`) with screen inventory and layout notes.
 - Camera2 live preview and camera controls (M2).
 - Single OpenGL ES 3.0 compositor, hardware AVC/AAC encoding, local recording, and RTMP/RTMPS publishing (M3).
 - Interactive scene/layer editor (M4).

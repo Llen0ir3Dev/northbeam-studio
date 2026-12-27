@@ -4,6 +4,7 @@ Milestone gates. Each milestone requires implementation, on-device verification,
 
 | Milestone | Scope | Status | Gate / evidence |
 |---|---|---|---|
+| **M0.5 — Design system** | Design token specification (`docs/DESIGN_TOKENS.md`), PRISM design tokens in the Compose theme, UI specification (`docs/UI_SPECIFICATION.md`) | In progress | Tokens match reference design language |
 | **M0 — Build harness** | Official Android SDK 36 / Build-Tools 36.0.0, pinned Gradle 8.13 + AGP 8.13.2 + Kotlin 2.1.20, signing key, CI build | Verified on CI | APK compiles on GitHub Actions; local ARM64 AAPT2 limitation documented |
 | **M1 — Foundation** | S01/S02/S15 shell, 6-tab navigation, DataStore + Keystore persistence, settings, device probe, disabled chat placeholder | In progress (source complete; on-device smoke test pending) | UI navigable offline; settings and encrypted keys persist across restart |
 | **M2 — Camera studio** | Camera2 capture, preview surface, camera flip, zoom, tap AF/AE, mirror/flash, capability checks | Planned | Stable preview, no crashes on camera switch |
