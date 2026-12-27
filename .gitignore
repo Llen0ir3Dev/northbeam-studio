@@ -1,0 +1,39 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+*/build/
+*/*/build/
+app/build/
+.cxx/
+local.properties
+keystore/
+*.jks
+*.keystore
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Logs and temporary data
+logs/
+*.log
+.env
+*.base64
+
+# Do not ignore gradle wrapper
+!gradle/wrapper/gradle-wrapper.jar

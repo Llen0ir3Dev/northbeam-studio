@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" role="img" aria-label="Northbeam Studio banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0D1628"/>
+      <stop offset="0.6" stop-color="#0B0E16"/>
+      <stop offset="1" stop-color="#0A1920"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#4F8BFF"/>
+      <stop offset="1" stop-color="#7CE7D3"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="240" rx="24" fill="url(#bg)"/>
+  <g transform="translate(36,32)">
+    <rect width="176" height="176" rx="38" fill="#141D30" stroke="#243352" stroke-width="2"/>
+    <path d="M34 128 L72 52 L88 94 L104 52 L142 128 L122 128 L104 90 L88 128 L72 90 L54 128 Z" fill="url(#beam)"/>
+    <path d="M34 140 H142" stroke="#7CE7D3" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="88" cy="34" r="6" fill="#7CE7D3"/>
+  </g>
+  <text x="252" y="112" font-family="sans-serif" font-size="54" font-weight="700" fill="#E8EDF7">Northbeam Studio</text>
+  <text x="254" y="158" font-family="sans-serif" font-size="24" fill="#7CE7D3">Independent open-source Android live streaming studio</text>
+  <text x="254" y="192" font-family="sans-serif" font-size="17" fill="#8B9AB5">Local-first · No ads · No accounts · No subscriptions</text>
+</svg>

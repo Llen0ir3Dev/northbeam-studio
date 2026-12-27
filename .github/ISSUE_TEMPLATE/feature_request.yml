@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an improvement aligned with the roadmap
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check [`docs/ROADMAP.md`](../../blob/main/docs/ROADMAP.md) first. Requests for ads, subscriptions, accounts, analytics, or proprietary integrations are out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
