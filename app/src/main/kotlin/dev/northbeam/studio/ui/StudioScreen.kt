@@ -31,7 +31,12 @@ import dev.northbeam.studio.AppContainer
 import dev.northbeam.studio.StudioViewModel
 
 @Composable
-fun StudioScreen(vm: StudioViewModel, container: AppContainer) {
+fun StudioScreen(
+    vm: StudioViewModel,
+    container: AppContainer,
+    hasCameraPermission: Boolean,
+    onRequestCameraPermission: () -> Unit,
+) {
     val setup by vm.streamSetup.collectAsState()
     val destinations by vm.destinations.collectAsState()
     val chatStatus by container.chat.status.collectAsState(ChatStatus.DISABLED)
@@ -49,18 +54,10 @@ fun StudioScreen(vm: StudioViewModel, container: AppContainer) {
             }
         }
 
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF05070C)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("STUDIO PREVIEW", style = MaterialTheme.typography.titleMedium, color = Color(0xFF7C8AA5))
-                Text("Camera2 + OpenGL ES 3.0 compositor · Milestone 3/4",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF5C6A84))
-            }
-        }
+        CameraPreviewTab(
+            hasCameraPermission = hasCameraPermission,
+            onRequestCameraPermission = onRequestCameraPermission,
+        )
 
         SectionCard(title = "Broadcast details", badge = "Local only") {
             OutlinedTextField(
