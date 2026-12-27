@@ -1,6 +1,10 @@
 package dev.northbeam.studio.ui
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,9 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -52,11 +60,22 @@ val STUDIO_TABS = listOf(
 fun StudioRoot(container: AppContainer) {
     val app = LocalContext.current.applicationContext as Application
     val vm: StudioViewModel = viewModel(
-        factory = ViewModelProvider.Factory { StudioViewModel(app) },
+        factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                return StudioViewModel(app) as T
+            }
+        },
     )
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val settings by vm.settings.collectAsState()
+    var cameraGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        cameraGranted = granted
+    }
 
     NorthbeamTheme(darkTheme = settings.darkTheme) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -87,7 +106,14 @@ fun StudioRoot(container: AppContainer) {
                 startDestination = "studio",
                 modifier = Modifier.padding(innerPadding),
             ) {
-                composable("studio") { StudioScreen(vm, container) }
+                composable("studio") {
+                    StudioScreen(
+                        vm = vm,
+                        container = container,
+                        hasCameraPermission = cameraGranted,
+                        onRequestCameraPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                    )
+                }
                 composable("scenes") { ScenesScreen(vm) }
                 composable("sources") { SourcesScreen(vm) }
                 composable("destinations") { DestinationsScreen(vm, container) }

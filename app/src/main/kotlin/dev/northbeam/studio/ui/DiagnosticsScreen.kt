@@ -66,7 +66,7 @@ private fun probeDevice(context: Context): String {
     }.getOrNull()
     lines += "AVC/AAC encoders: ${encoders?.size ?: "unavailable"}"
     encoders?.forEach { info: MediaCodecInfo ->
-        val hw = info.hardwareAccelerated
+        val hw = info.isHardwareAccelerated
         val types = info.supportedTypes.filter { it == "video/avc" || it == "audio/mp4a-latm" }
         lines += "  ${info.name} (hw=$hw, ${types.joinToString()})"
     }
