@@ -5,7 +5,6 @@ import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.util.AttributeSet
 import android.util.Size
-import android.view.Display
 import android.view.Surface
 import android.view.TextureView
 import kotlin.math.abs
@@ -87,7 +86,7 @@ class CameraPreviewView @JvmOverloads constructor(
     }
 
     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
-        val info = session.characteristicsFor(preferredCameraId ?: session.cameraId)
+        val info = (preferredCameraId ?: session.cameraId)?.let { session.characteristicsFor(it) }
         bufferSize = choosePreviewSize(info) { width to height }
         st.setDefaultBufferSize(bufferSize.width, bufferSize.height)
         updateTransform()
@@ -109,12 +108,12 @@ class CameraPreviewView @JvmOverloads constructor(
     }
 
     private fun updateTransform() {
-        val info = session.characteristicsFor(session.cameraId)
+        val info = session.cameraId?.let { session.characteristicsFor(it) }
         val orientation = info?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
         val rotation = when (context.display?.rotation) {
-            Display.ROTATION_90 -> 90
-            Display.ROTATION_180 -> 180
-            Display.ROTATION_270 -> 270
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
             else -> 0
         }
         val isFront = info?.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT

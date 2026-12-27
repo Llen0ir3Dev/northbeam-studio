@@ -65,7 +65,7 @@ class CameraSession(private val context: Context) {
         onStateChanged = listener
     }
 
-    fun availableCameraIds(): List<String> = runCatching { manager?.cameraIdList?.toList() }.getOrDefault(emptyList())
+    fun availableCameraIds(): List<String> = runCatching { manager?.cameraIdList?.toList().orEmpty() }.getOrDefault(emptyList())
 
     fun characteristicsFor(id: String): CameraCharacteristics? = runCatching { manager?.getCameraCharacteristics(id) }.getOrNull()
 

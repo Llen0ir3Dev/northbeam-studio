@@ -18,7 +18,7 @@ data class CameraInfo(
     val maxPreviewWidth: Int,
     val maxPreviewHeight: Int,
     val supports720p30: Boolean,
-    val exposureRange: Range<Float>?,
+    val exposureRange: Range<Int>?,
 )
 
 data class CameraProbe(val cameras: List<CameraInfo>, val error: String? = null)
