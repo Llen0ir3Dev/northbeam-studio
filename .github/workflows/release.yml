@@ -31,9 +31,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.NB_KEY_PASSWORD }}
         run: |
           missing=0
-          for name in NB_KEYSTORE_BASE64 NB_KEYSTORE_PASSWORD NB_KEY_ALIAS NB_KEY_PASSWORD; do
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing GitHub Secret $name. Refusing to publish an unsigned or incorrectly signed build."
+              echo "::error::Missing GitHub Secret ${name#KEYSTORE}... Refusing to publish an unsigned or incorrectly signed build."
               missing=1
             fi
           done
