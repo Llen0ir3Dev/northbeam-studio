@@ -16,14 +16,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.northbeam.studio.ui.theme.NorthbeamTokens
 import dev.northbeam.studio.StudioViewModel
 
 @Composable
 fun ScenesScreen(vm: StudioViewModel) {
     val scenes by vm.scenes.collectAsState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(NorthbeamTokens.Spacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Md),
     ) {
         SectionCard(title = "Scenes", subtitle = "Scene switching, transitions and hotkeys arrive in Milestone 4.", badge = "${scenes.size} scenes") {
             scenes.forEach { scene ->

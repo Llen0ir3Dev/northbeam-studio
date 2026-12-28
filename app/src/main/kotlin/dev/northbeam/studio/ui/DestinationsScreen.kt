@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.northbeam.studio.ui.theme.NorthbeamTokens
 import dev.northbeam.studio.AppContainer
 import dev.northbeam.studio.StudioViewModel
 
@@ -37,8 +38,8 @@ fun DestinationsScreen(vm: StudioViewModel, container: AppContainer) {
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(NorthbeamTokens.Spacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Md),
     ) {
         SectionCard(
             title = "Manual RTMP / RTMPS",

@@ -70,6 +70,10 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":core:chat"))
     implementation(project(":feature:camera2"))
+    implementation(project(":feature:compositor"))
+    implementation(project(":feature:encode"))
+    implementation(project(":feature:rtmp"))
+    implementation(project(":feature:engine"))
 
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.1")

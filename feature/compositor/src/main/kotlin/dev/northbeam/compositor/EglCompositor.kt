@@ -28,6 +28,7 @@ class EglCompositor(
     private val height: Int,
 ) {
     private var display = EGL14.EGL_NO_DISPLAY
+    private var config: EGLConfig? = null
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var previewSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var encoderSurface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -38,17 +39,32 @@ class EglCompositor(
     private var quadVbo = 0
     private var cameraTexture = 0
     private var cameraSurfaceTexture: SurfaceTexture? = null
+    private var cameraOutputSurface: Surface? = null
     private var programOes = 0
     private var program2d = 0
     private var programColor = 0
 
     private var frameAvailable = false
+    private var cameraRotationDeg = 0f
+    private var cameraMirror = false
     private val texMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
     private var running = false
     private val lock = Any()
 
-    val cameraSurface: Surface? get() = cameraSurfaceTexture?.let { Surface(it) }
+    val cameraSurface: Surface? get() = cameraOutputSurface
+
+    /** Camera rotation (degrees) and mirror flag applied when sampling the external texture. */
+    fun setCameraTransform(rotationDeg: Float, mirror: Boolean) {
+        synchronized(lock) {
+            cameraRotationDeg = rotationDeg
+            cameraMirror = mirror
+        }
+    }
+
+    fun setCameraBufferSize(width: Int, height: Int) {
+        synchronized(lock) { cameraSurfaceTexture?.setDefaultBufferSize(width, height) }
+    }
 
     fun start(preview: Surface?) {
         synchronized(lock) {
@@ -58,7 +74,7 @@ class EglCompositor(
             val version = IntArray(2)
             check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize failed" }
 
-            val config = chooseConfig(EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT)
+            config = chooseConfig(EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT)
             context = EGL14.eglCreateContext(
                 display, config, EGL14.EGL_NO_CONTEXT,
                 intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0,
@@ -167,7 +183,10 @@ class EglCompositor(
         synchronized(lock) {
             if (!running) return
             running = false
+            runCatching { cameraOutputSurface?.release() }
+            cameraOutputSurface = null
             cameraSurfaceTexture?.release()
+            cameraSurfaceTexture = null
             if (cameraTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(cameraTexture), 0)
             if (fboTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(fboTexture), 0)
             if (fbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
@@ -202,8 +221,10 @@ class EglCompositor(
     }
 
     private fun createWindowSurface(surface: Surface): EGLSurface {
-        val config = chooseConfig(EGL14.EGL_WINDOW_BIT)
-        return EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        val cfg = config ?: chooseConfig(EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT)
+        val result = EGL14.eglCreateWindowSurface(display, cfg, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        check(result != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface failed: 0x${EGL14.eglGetError().toString(16)}" }
+        return result
     }
 
     private fun initGl() {
@@ -243,6 +264,7 @@ class EglCompositor(
         cameraSurfaceTexture = SurfaceTexture(cameraTexture).apply {
             setOnFrameAvailableListener { onCameraFrame() }
         }
+        cameraOutputSurface = Surface(cameraSurfaceTexture)
     }
 
     private fun drawLayer(layer: Layer, imageTextures: Map<String, Int>) {
@@ -283,7 +305,7 @@ class EglCompositor(
         Matrix.translateM(mvp, 0, t.x * 2f - 1f, 1f - t.y * 2f, 0f)
         Matrix.rotateM(mvp, 0, -t.rotationDeg, 0f, 0f, 1f)
         val aspect = width.toFloat() / height
-        Matrix.scaleM(mvp, 0, t.scale * 2f, t.scale * 2f * aspect, 1f)
+        Matrix.scaleM(mvp, 0, t.scale * 2f / aspect, t.scale * 2f, 1f)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uMvp"), 1, false, mvp, 0)
 
         if (program == programColor) {
@@ -295,6 +317,16 @@ class EglCompositor(
             GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTex"), 0)
             if (texIsOes) {
                 GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTexMatrix"), 1, false, texMatrix, 0)
+                val rad = Math.toRadians(cameraRotationDeg.toDouble())
+                GLES20.glUniform2f(
+                    GLES20.glGetUniformLocation(program, "uRot"),
+                    kotlin.math.cos(rad).toFloat(),
+                    kotlin.math.sin(rad).toFloat(),
+                )
+                GLES20.glUniform1f(
+                    GLES20.glGetUniformLocation(program, "uMirror"),
+                    if (cameraMirror) -1f else 1f,
+                )
             }
         }
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6)
@@ -378,8 +410,13 @@ class EglCompositor(
             uniform samplerExternalOES uTex;
             uniform mat4 uTexMatrix;
             uniform float uAlpha;
+            uniform vec2 uRot;
+            uniform float uMirror;
             void main() {
-                vec2 uv = (uTexMatrix * vec4(vUv, 0.0, 1.0)).xy;
+                vec2 c = vUv - 0.5;
+                vec2 r = vec2(c.x * uRot.x - c.y * uRot.y, c.x * uRot.y + c.y * uRot.x);
+                vec2 oriented = vec2(r.x * uMirror, r.y) + 0.5;
+                vec2 uv = (uTexMatrix * vec4(oriented, 0.0, 1.0)).xy;
                 gl_FragColor = texture2D(uTex, uv) * uAlpha;
             }
         """

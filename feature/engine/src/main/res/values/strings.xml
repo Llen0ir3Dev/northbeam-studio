@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nb_foreground_channel">Live broadcast</string>
+    <string name="nb_foreground_title">Northbeam Studio is live</string>
+    <string name="nb_foreground_text">Camera, microphone and stream publisher are active</string>
+    <string name="nb_foreground_stop">Stop broadcast</string>
+</resources>

@@ -10,4 +10,9 @@ class NorthbeamApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
     }
+
+    override fun onTerminate() {
+        container.engine.release()
+        super.onTerminate()
+    }
 }

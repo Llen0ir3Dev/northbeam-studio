@@ -25,9 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.northbeam.studio.ui.theme.NorthbeamTokens
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.northbeam.camera2.CameraInfo
 import dev.northbeam.camera2.CameraPreviewView
@@ -69,11 +69,11 @@ fun CameraPreviewTab(
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Sm2)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF101318)), // bg_deep_charcoal
+                .clip(RoundedCornerShape(NorthbeamTokens.Spacing.Lg))
+                .background(NorthbeamTokens.Colors.BgMidnight),
             contentAlignment = Alignment.Center,
         ) {
             if (hasCameraPermission) {
@@ -90,8 +90,8 @@ fun CameraPreviewTab(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Camera permission required", style = MaterialTheme.typography.titleMedium, color = Color(0xFF9FB0CC))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Sm)) {
+                    Text("Camera permission required", style = MaterialTheme.typography.titleMedium, color = NorthbeamTokens.Colors.TextSecondary)
                     Button(onClick = onRequestCameraPermission) { Text("Grant camera access") }
                 }
             }
@@ -100,7 +100,7 @@ fun CameraPreviewTab(
                     error!!,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp).background(Color(0x88000000), RoundedCornerShape(6.dp)),
+                    modifier = Modifier.padding(NorthbeamTokens.Spacing.Md).background(NorthbeamTokens.Colors.Scrim, RoundedCornerShape(NorthbeamTokens.Spacing.D6)),
                 )
             }
         }
@@ -112,12 +112,12 @@ fun CameraPreviewTab(
                 subtitle = info?.let { "${it.facingLabel} · ${it.hardwareLevelLabel} · sensor ${it.sensorOrientation}° · 720p30=${it.supports720p30}" }
                     ?: "Tap the preview to focus/expose",
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Sm), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = { previewView.switchCamera() }, enabled = state == CameraState.ACTIVE) { Text("Flip") }
                     FilterChip(selected = torch, onClick = { torch = !torch; previewView.setTorch(torch) }, label = { Text("Torch") })
                     FilterChip(selected = mirror, onClick = { mirror = !mirror; previewView.setMirror(mirror) }, label = { Text("Mirror") })
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Sm)) {
                     FlashMode.entries.forEach { mode ->
                         FilterChip(selected = flash == mode, onClick = {
                             flash = mode

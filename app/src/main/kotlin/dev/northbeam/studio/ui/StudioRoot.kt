@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import androidx.navigation.compose.rememberNavController
 import dev.northbeam.studio.AppContainer
 import dev.northbeam.studio.StudioViewModel
 import dev.northbeam.studio.ui.theme.NorthbeamTheme
+import dev.northbeam.studio.ui.theme.NorthbeamTokens
 
 data class TabSpec(val route: String, val label: String, val icon: ImageVector)
 
@@ -73,8 +75,22 @@ fun StudioRoot(container: AppContainer) {
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        cameraGranted = granted
+    var micGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val permissionsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        cameraGranted = results[Manifest.permission.CAMERA] == true || cameraGranted
+        micGranted = results[Manifest.permission.RECORD_AUDIO] == true || micGranted
+    }
+    val requestStudioPermissions = {
+        val needed = buildList {
+            if (!cameraGranted) add(Manifest.permission.CAMERA)
+            if (!micGranted) add(Manifest.permission.RECORD_AUDIO)
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isNotEmpty()) permissionsLauncher.launch(needed.toTypedArray())
     }
 
     NorthbeamTheme(darkTheme = settings.darkTheme) {
@@ -82,7 +98,10 @@ fun StudioRoot(container: AppContainer) {
         Scaffold(
             contentWindowInsets = WindowInsets.systemBars,
             bottomBar = {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = NorthbeamTokens.Colors.SurfaceBottomMenu,
+                    contentColor = NorthbeamTokens.Colors.TextPrimary,
+                ) {
                     STUDIO_TABS.forEach { tab ->
                         val selected = backStackEntry?.destination?.hierarchy?.any { it.route == tab.route } == true
                         NavigationBarItem(
@@ -96,6 +115,13 @@ fun StudioRoot(container: AppContainer) {
                             },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
                             label = { Text(tab.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = NorthbeamTokens.Colors.AccentLime,
+                                selectedTextColor = NorthbeamTokens.Colors.AccentLime,
+                                indicatorColor = NorthbeamTokens.Colors.HeaderSlate,
+                                unselectedIconColor = NorthbeamTokens.Colors.TextSecondary,
+                                unselectedTextColor = NorthbeamTokens.Colors.TextSecondary,
+                            ),
                         )
                     }
                 }
@@ -111,7 +137,8 @@ fun StudioRoot(container: AppContainer) {
                         vm = vm,
                         container = container,
                         hasCameraPermission = cameraGranted,
-                        onRequestCameraPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                        hasMicPermission = micGranted,
+                        onRequestPermissions = requestStudioPermissions,
                     )
                 }
                 composable("scenes") { ScenesScreen(vm) }

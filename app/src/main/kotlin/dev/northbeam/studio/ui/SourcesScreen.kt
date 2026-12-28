@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.northbeam.studio.ui.theme.NorthbeamTokens
 import dev.northbeam.studio.StudioViewModel
 
 @Composable
@@ -25,8 +26,8 @@ fun SourcesScreen(vm: StudioViewModel) {
     val scenes by vm.scenes.collectAsState()
     val scene = scenes.firstOrNull()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(NorthbeamTokens.Spacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Md),
     ) {
         SectionCard(
             title = "Sources & layers",

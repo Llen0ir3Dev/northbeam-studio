@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.northbeam.studio.ui.theme.NorthbeamTokens
 import androidx.core.content.ContextCompat
 
 @Composable
@@ -27,8 +28,8 @@ fun DiagnosticsScreen() {
     val report = remember { probeDevice(context) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(NorthbeamTokens.Spacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Md),
     ) {
         SectionCard(title = "Device", subtitle = "Runtime hardware capability probe") {
             report.lines().forEach {

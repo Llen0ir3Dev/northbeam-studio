@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.northbeam.studio.ui.theme.NorthbeamTokens
 import dev.northbeam.model.PreviewFit
 import dev.northbeam.studio.StudioViewModel
 
@@ -23,15 +24,15 @@ import dev.northbeam.studio.StudioViewModel
 fun SettingsScreen(vm: StudioViewModel) {
     val settings by vm.settings.collectAsState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(NorthbeamTokens.Spacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Md),
     ) {
         SectionCard(title = "Appearance & preview") {
             ToggleRow("Dark theme", checked = settings.darkTheme) { value ->
                 vm.updateSettings { it.copy(darkTheme = value) }
             }
             Text("Preview fit", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Sm)) {
                 PreviewFit.entries.forEach { fit ->
                     FilterChip(
                         selected = settings.previewFit == fit,
@@ -56,7 +57,7 @@ fun SettingsScreen(vm: StudioViewModel) {
                 Triple(640, 360, 30),
                 Triple(1920, 1080, 30),
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Sm)) {
                 profiles.forEach { (w, h, fps) ->
                     FilterChip(
                         selected = settings.defaultQuality.width == w && settings.defaultQuality.height == h,

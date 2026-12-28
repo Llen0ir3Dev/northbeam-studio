@@ -44,6 +44,14 @@ class MediaEncoderPipeline(
     var audioFrames: Long = 0
         private set
 
+    @Volatile
+    var videoBytes: Long = 0
+        private set
+
+    @Volatile
+    var audioBytes: Long = 0
+        private set
+
     fun nowUs(): Long = System.nanoTime() / 1000L - startUs
 
     fun addSink(sink: PacketSink) {
@@ -80,7 +88,12 @@ class MediaEncoderPipeline(
             aCodec.configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             aCodec.start()
             audioCodec = aCodec
+            check(audioCapture.start()) { "Microphone unavailable or RECORD_AUDIO permission denied" }
 
+            videoFrames = 0
+            audioFrames = 0
+            videoBytes = 0
+            audioBytes = 0
             running.set(true)
             val t = Thread({ drainLoop(vCodec, aCodec) }, "northbeam-encoder")
             t.priority = Thread.MAX_PRIORITY - 1
@@ -198,6 +211,7 @@ class MediaEncoderPipeline(
             buffer.get(data)
             val packet = EncodedPacket(isVideo, data, info.presentationTimeUs, info.flags, isConfig)
             recorder?.write(packet)
+            if (isVideo) videoBytes += info.size else audioBytes += info.size
             if (!isConfig) {
                 if (isVideo) videoFrames++ else audioFrames++
                 sinks.forEach { runCatching { it.onPacket(packet) } }

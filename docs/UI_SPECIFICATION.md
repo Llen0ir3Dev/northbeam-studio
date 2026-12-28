@@ -3,19 +3,29 @@
 This document records the reconstructed UI of Northbeam Studio (PRISM Live Studio Community
 Edition) screen by screen, with layout structure, component placement and the design tokens
 defined in [DESIGN_TOKENS.md](DESIGN_TOKENS.md). Values are derived from the reference APK
-resources (`com.prism.live` 5.5.2) and the Phase D reconstruction plan; where a value could not
-be measured, it is flagged as `estimated`.
+resources (`com.prism.live` 5.5.2) and the official Google Play / PRISM guide screenshots;
+where a value could not be measured, it is flagged as `estimated`. See
+[VISUAL_DISCREPANCY_REPORT.md](VISUAL_DISCREPANCY_REPORT.md) for the full measurement log and
+screen-by-screen discrepancy tracking.
 
 Target device: Samsung Galaxy A17 4G (SM-A175F), 360x760 dp portrait.
 
 ## Common chrome (all screens)
 
-- Background: `bg_deep_charcoal` (`#101318`).
-- Panels/cards: `surface_panel` (`#1A1F27`) with 8dp radius, subtle border `border_subtle`.
-- Accent for active/selected/focus: `accent_electric_cyan` (`#34D3E8`).
-- Primary action (GO LIVE / END): `live_amber` (`#FF6B3D`), text on amber `#05121A`.
-- Text: `text_primary` `#E8EDF7`; secondary `text_secondary` `#9FB0CC`; disabled `text_disabled` `#5C6A84`.
-- Bottom navigation (portrait): `surface_panel` bar, compact icon+label pills, 48dp height.
+Measured directly from `com.prism.live` 5.5.2 APK resources and official Play screenshots:
+
+- Background: `bg_deep_charcoal` (`#161518`, `color/dark`), preview backdrop `bg_midnight` (`#020107`).
+- Panels/cards: `surface_panel` (`#1D1D1D`) / `surface_elevated` (`#282828`) with 8dp radius,
+  hairline border `border_subtle` (`#33FFFFFF`).
+- Accent for active/selected/focus: `accent_lime` (`#EFFC35`, `color/button_background_enable`),
+  pressed `#D2DF15`; header/tab indicator `header_slate` (`#464E66`).
+- Primary action (`GO LIVE`): `accent_lime` `#EFFC35` with `text_on_accent` `#020107`;
+  disabled `#EAEBED` / `#33050407`.
+- LIVE/REC indicator: `live_red` (`#FF273B`, `color/color_ff273b`).
+- Text: `text_primary` `#FFFFFF`, `text_secondary` `#B3FFFFFF`, `text_disabled` `#4DFFFFFF`.
+- Bottom navigation (portrait): `surface_bottom_menu` (`#1E1E1F`) bar, `#464E66` active
+  indicator, 12sp inactive / 14sp active labels (`default_navigation_text_size`,
+  `default_navigation_active_text_size`), 44dp item size (`editing_gnb_item_size`).
 - Status bar insets handled via system insets; no overlap with toolbar.
 
 ## Screen inventory
@@ -47,10 +57,12 @@ Target device: Samsung Galaxy A17 4G (SM-A175F), 360x760 dp portrait.
 
 ## Known visual discrepancies (to be resolved in M3+)
 
-- Bottom navigation model in this reconstruction is a 6-tab Compose Navigation shell; the
-  reference uses a menubar/dock pattern. Fidelity will be revisited in the UI refinement task.
-- Studio screen layout does not yet include the top bar (back/minimize, camera quick settings,
-  aspect/fit toggle, health HUD, recording badge, live timer) because the M3 engine is not
-  wired to the screen; this is tracked as a known limitation.
-- Effect panel, audio mixer, screen broadcast control, overlay editor, text overlay studio,
-  recording list and live end summary are not yet implemented (Planned/M2 per roadmap).
+Full tracking, IDs and evidence: [VISUAL_DISCREPANCY_REPORT.md](VISUAL_DISCREPANCY_REPORT.md).
+
+- O01: bottom navigation model is a 6-tab Compose Navigation shell; the reference uses a
+  4-mode `CONNECT · LIVE · VIDEO · PHOTO` bar plus horizontal swipe to My Studio / video-only.
+  Bar colors and typography now match measured reference tokens.
+- O02: studio screen lacks the top quick-setting strip (flash, mic, camera, fit/full, mirror,
+  AF/MF, resolution, stats) and effects dock; M3 wiring is in progress.
+- O04–O08: effect panel, audio mixer, screen broadcast control, overlay editor, text overlay
+  studio, recording list and live end summary are not yet implemented (Planned per roadmap).
