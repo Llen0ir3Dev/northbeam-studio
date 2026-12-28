@@ -5,6 +5,7 @@ All notable changes to Northbeam Studio are documented here. The format follows 
 ## [Unreleased]
 
 ### In development
+- Official Northbeam Studio logo: editable 1024×1024 vector master (`branding/logo-master.svg`), PNG exports (1024/512/192/96 + transparent) and Android adaptive launcher icon within the 66dp safe zone.
 - Measured design tokens from `com.prism.live` 5.5.2 resources and official Play screenshots (`docs/DESIGN_TOKENS.md`), centralized in `NorthbeamTokens`, with screen inventory (`docs/UI_SPECIFICATION.md`) and visual discrepancy report (`docs/VISUAL_DISCREPANCY_REPORT.md`).
 - Camera2 live preview and camera controls (M2).
 - Single OpenGL ES 3.0 compositor, hardware AVC/AAC encoding, local MP4 recording, RTMP/RTMPS multistream publishing, user-started foreground service, and live health HUD (M3).
