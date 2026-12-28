@@ -5,10 +5,9 @@ All notable changes to Northbeam Studio are documented here. The format follows 
 ## [Unreleased]
 
 ### In development
-- Centralized design token specification (`docs/DESIGN_TOKENS.md`) and PRISM design tokens applied in the Compose theme.
-- UI specification document (`docs/UI_SPECIFICATION.md`) with screen inventory and layout notes.
+- Measured design tokens from `com.prism.live` 5.5.2 resources and official Play screenshots (`docs/DESIGN_TOKENS.md`), centralized in `NorthbeamTokens`, with screen inventory (`docs/UI_SPECIFICATION.md`) and visual discrepancy report (`docs/VISUAL_DISCREPANCY_REPORT.md`).
 - Camera2 live preview and camera controls (M2).
-- Single OpenGL ES 3.0 compositor, hardware AVC/AAC encoding, local recording, and RTMP/RTMPS publishing (M3).
+- Single OpenGL ES 3.0 compositor, hardware AVC/AAC encoding, local MP4 recording, RTMP/RTMPS multistream publishing, user-started foreground service, and live health HUD (M3).
 - Interactive scene/layer editor (M4).
 - Official Google OAuth and YouTube broadcast integration (M5).
 

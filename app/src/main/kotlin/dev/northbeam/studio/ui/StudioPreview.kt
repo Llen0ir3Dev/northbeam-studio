@@ -57,9 +57,9 @@ fun StudioPreview(
 ) {
     val maxZoomValue by vm.maxZoom.collectAsState(1f)
     var zoom by remember { mutableFloatStateOf(1f) }
-    val mirror by vm.mirror
-    val torch by vm.torch
-    val flash by vm.flashMode
+    val mirror by vm.mirror.collectAsState(false)
+    val torch by vm.torch.collectAsState(false)
+    val flash by vm.flashMode.collectAsState(FlashMode.OFF)
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Md)) {
         Box(

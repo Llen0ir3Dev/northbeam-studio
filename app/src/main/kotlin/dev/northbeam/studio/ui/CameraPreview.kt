@@ -69,7 +69,7 @@ fun CameraPreviewTab(
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.Sm2)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NorthbeamTokens.Spacing.D10)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(NorthbeamTokens.Spacing.Lg))
