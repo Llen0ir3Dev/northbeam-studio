@@ -243,6 +243,7 @@ class MediaEncoderPipeline(
         for (i in 0 until count) {
             val info = MediaCodecList.getCodecInfoAt(i)
             if (!info.isEncoder || !info.supportedTypes.contains(type)) continue
+            if (type == MediaFormat.MIMETYPE_VIDEO_AVC && !info.isHardwareAccelerated) continue
             val capabilities = info.getCapabilitiesForType(type)
             val name = info.name
             if (capabilities.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface) ||
@@ -259,7 +260,7 @@ class MediaEncoderPipeline(
             val count = MediaCodecList.getCodecCount()
             for (i in 0 until count) {
                 val info = MediaCodecList.getCodecInfoAt(i)
-                if (info.isEncoder && info.name.startsWith("c2.") == false && info.supportedTypes.contains(mime)) {
+                if (info.isEncoder && info.isHardwareAccelerated && info.supportedTypes.contains(mime)) {
                     return true
                 }
             }
