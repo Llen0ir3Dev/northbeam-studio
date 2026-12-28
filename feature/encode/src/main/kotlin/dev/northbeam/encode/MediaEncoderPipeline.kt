@@ -146,10 +146,12 @@ class MediaEncoderPipeline(
     private fun drainLoop(vCodec: MediaCodec, aCodec: MediaCodec) {
         val vInfo = MediaCodec.BufferInfo()
         val aInfo = MediaCodec.BufferInfo()
-        val pcm = ByteBuffer.allocateDirect(config.sampleRate / 20 * config.channelCount * 2)
+        // 10 ms PCM chunks keep the audio read from blocking the 30 fps video drain.
+        val pcm = ByteBuffer.allocateDirect(config.sampleRate / 100 * config.channelCount * 2)
         var audioEos = false
 
         while (running.get() && !stopping.get()) {
+            drainCodec(vCodec, vInfo, true)
             if (!audioEos) {
                 pcm.clear()
                 val bytes = audioCapture.read(pcm)
@@ -165,10 +167,7 @@ class MediaEncoderPipeline(
                     }
                 }
             }
-
-            drainCodec(vCodec, vInfo, true)
             drainCodec(aCodec, aInfo, false)
-
         }
         if (!audioEos) {
             runCatching {
