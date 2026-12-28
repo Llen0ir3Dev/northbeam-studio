@@ -73,7 +73,7 @@ fun CameraPreviewTab(
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF05070C)),
+                .background(Color(0xFF101318)), // bg_deep_charcoal
             contentAlignment = Alignment.Center,
         ) {
             if (hasCameraPermission) {
@@ -100,7 +100,7 @@ fun CameraPreviewTab(
                     error!!,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp).background(Color(0xAA000000), RoundedCornerShape(6.dp)),
+                    modifier = Modifier.padding(12.dp).background(Color(0x88000000), RoundedCornerShape(6.dp)),
                 )
             }
         }
