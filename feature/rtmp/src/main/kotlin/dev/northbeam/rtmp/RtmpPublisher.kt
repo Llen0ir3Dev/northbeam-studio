@@ -197,22 +197,25 @@ class RtmpPublisher(
             "pageUrl" to "",
             "swfUrl" to "",
         )
+        pending.register(1)
         conn.sendCommand(0, 1.0, "connect", connectArgs)
-        val connectResult = pending.await(1, 10_000L)
+        val connectResult = pending.await(1, 10_000L, conn)
         val connectStatus = statusCode(connectResult)
         if (connectStatus != "NetConnection.Connect.Success") {
             throw IOException("RTMP connect rejected: ${connectStatus ?: "no response"}")
         }
 
         // 2. createStream
+        pending.register(2)
         conn.sendCommand(0, 2.0, "createStream", null)
-        val streamResult = pending.await(2, 10_000L)
+        val streamResult = pending.await(2, 10_000L, conn)
         connStreamId = streamResult.firstOrNull { it is Number }?.let { (it as Number).toInt() } ?: 1
         val streamCsid = RtmpConnection.CHUNK_COMMAND
 
         // 3. publish
+        pending.register(PUBLISH_TXN)
         conn.sendCommand(connStreamId, 3.0, "publish", null, endpoint.streamName, "live", csid = streamCsid)
-        pending.await(PUBLISH_TXN, 10_000L)
+        pending.await(PUBLISH_TXN, 10_000L, conn)
 
         // 4. Prepare packetizer with the current codec config and send onMetaData.
         packetizer.reset()
@@ -249,12 +252,19 @@ class RtmpPublisher(
             latches[txn]?.countDown()
         }
 
-        fun await(txn: Int, timeoutMs: Long): List<Any?> {
-            val latch = CountDownLatch(1)
-            latches[txn] = latch
-            if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
-                throw IOException("RTMP command $txn timed out")
+        fun register(txn: Int): CountDownLatch =
+            latches.computeIfAbsent(txn) { CountDownLatch(1) }
+
+        /** Pump inbound RTMP messages while waiting; command replies arrive on the same socket. */
+        fun await(txn: Int, timeoutMs: Long, conn: RtmpConnection): List<Any?> {
+            val latch = register(txn)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (latch.count > 0 && System.currentTimeMillis() < deadline) {
+                val remaining = deadline - System.currentTimeMillis()
+                if (latch.await(50, TimeUnit.MILLISECONDS)) break
+                if (remaining > 0) conn.readMessage(50)
             }
+            if (latch.count > 0) throw IOException("RTMP command $txn timed out")
             latches.remove(txn)
             errors.remove(txn)?.let { throw IOException(it) }
             return results.remove(txn) ?: emptyList()

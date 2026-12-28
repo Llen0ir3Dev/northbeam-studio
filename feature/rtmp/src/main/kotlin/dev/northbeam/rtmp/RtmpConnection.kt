@@ -205,8 +205,8 @@ class RtmpConnection(
                     state.timestamp += state.delta
                     extTimestamp = state.lastExtTimestamp
                 }
-                state.buffer = ByteArray(state.length)
-                state.received = 0
+                // Type 3 chunks continue the existing message; reallocating here
+                // would discard previously received bytes of a multi-chunk message.
             }
         }
         if (extTimestamp) {
