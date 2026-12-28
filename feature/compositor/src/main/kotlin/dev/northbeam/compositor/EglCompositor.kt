@@ -312,6 +312,10 @@ class EglCompositor(
             GLES20.glUniform4fv(GLES20.glGetUniformLocation(program, "uColor"), 1, color, 0)
         } else {
             GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uAlpha"), t.alpha)
+            if (!texIsOes) {
+                // GLUtils.texImage2D uploads Bitmap rows top-first; flip to OpenGL UV origin.
+                GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uFlipY"), 1f)
+            }
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(if (texIsOes) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES20.GL_TEXTURE_2D, texture)
             GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTex"), 0)
@@ -343,6 +347,8 @@ class EglCompositor(
         Matrix.scaleM(mvp, 0, 2f, 2f, 1f)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program2d, "uMvp"), 1, false, mvp, 0)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program2d, "uAlpha"), 1f)
+        // FBO textures already use OpenGL UV origin; do not flip when blitting.
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program2d, "uFlipY"), 0f)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program2d, "uTex"), 0)
@@ -425,8 +431,10 @@ class EglCompositor(
             varying vec2 vUv;
             uniform sampler2D uTex;
             uniform float uAlpha;
+            uniform float uFlipY;
             void main() {
-                gl_FragColor = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)) * uAlpha;
+                float y = mix(vUv.y, 1.0 - vUv.y, uFlipY);
+                gl_FragColor = texture2D(uTex, vec2(vUv.x, y)) * uAlpha;
             }
         """
         private const val FRAGMENT_COLOR = """
