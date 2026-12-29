@@ -311,6 +311,7 @@ fun GoLivePrepSheet(
     onRecordLocal: (Boolean) -> Unit,
     canStart: Boolean,
     isLive: Boolean,
+    error: String? = null,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onDestinations: () -> Unit,
@@ -412,6 +413,13 @@ fun GoLivePrepSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = NorthbeamTokens.Colors.LiveAmber),
             ) { Text("Save and end live") }
         } else {
+            if (error != null) {
+                Text(
+                    error!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NorthbeamTokens.Colors.Error,
+                )
+            }
             Button(
                 onClick = onStart,
                 enabled = canStart,

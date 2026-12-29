@@ -158,6 +158,7 @@ fun StudioRoot(container: AppContainer) {
                         StudioMode.VIDEO -> VideoCapturePage(
                             vm = vm,
                             hasCameraPermission = cameraGranted,
+                            hasMicPermission = micGranted,
                             onRequestPermissions = requestStudioPermissions,
                             onMore = { moreOpen = true },
                             effect = effect,

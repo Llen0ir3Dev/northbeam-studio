@@ -108,7 +108,7 @@ fun LiveStreamingPage(
 
     val isLive = isActiveBroadcast(stats)
     val selectedCount = destinations.count { it.enabled && it.id in setup.selectedDestinationIds }
-    val canStart = hasCameraPermission && !micMuted && (selectedCount > 0 || recordLocal)
+    val canStart = hasCameraPermission && hasMicPermission && (selectedCount > 0 || recordLocal)
 
     LaunchedEffect(badgeAtLeft) {
         if (badgeAtLeft) {
@@ -282,7 +282,7 @@ fun LiveStreamingPage(
 
     if (sheet != LiveSheet.NONE) {
         ModalBottomSheet(
-            onDismissRequest = { sheet = LiveSheet.NONE },
+            onDismissRequest = { sheet = LiveSheet.NONE; startError = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = NorthbeamTokens.Colors.SurfacePanel,
         ) {
@@ -298,6 +298,7 @@ fun LiveStreamingPage(
                     onRecordLocal = { recordLocal = it },
                     canStart = canStart,
                     isLive = isLive,
+                    error = startError,
                     onStart = {
                         startError = null
                         vm.startBroadcast(recordLocal).onFailure { startError = it.message }
@@ -425,6 +426,7 @@ fun VideoOnlyPage(vm: StudioViewModel, onMore: () -> Unit) {
 fun VideoCapturePage(
     vm: StudioViewModel,
     hasCameraPermission: Boolean,
+    hasMicPermission: Boolean,
     onRequestPermissions: () -> Unit,
     onMore: () -> Unit,
     effect: PreviewEffectState,
@@ -436,7 +438,7 @@ fun VideoCapturePage(
     var error by remember { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
-        if (!hasCameraPermission) PermissionPrompt(onRequestPermissions, Modifier.align(Alignment.Center))
+        if (!hasCameraPermission || !hasMicPermission) PermissionPrompt(onRequestPermissions, Modifier.align(Alignment.Center))
         ModeTopBar(
             title = "VIDEO",
             onMore = onMore,
@@ -474,7 +476,11 @@ fun VideoCapturePage(
                     onClick = {
                         error = null
                         if (isRecording) vm.stopBroadcast()
-                        else vm.startLocalRecording().onFailure { error = it.message }
+                        else if (!hasCameraPermission || !hasMicPermission) {
+                            error = "Grant camera and microphone permissions before recording"
+                        } else {
+                            vm.startLocalRecording().onFailure { error = it.message }
+                        }
                     },
                     modifier = Modifier.size(72.dp).background(
                         if (isRecording) NorthbeamTokens.Colors.LiveAmber else Color.White,
