@@ -61,7 +61,10 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
 
     init {
         viewModelScope.launch {
-            settings.collect { engine.setQuality(it.defaultQuality) }
+            settings.collect {
+                engine.setQuality(it.defaultQuality)
+                engine.setPreviewFit(it.previewFit)
+            }
         }
         viewModelScope.launch {
             scenes.collect { list ->

@@ -222,6 +222,11 @@ class StudioEngine(
         cameraEnabled = enabled
     }
 
+    /** FILL cover-crops the FBO to the full-bleed preview; FIT preserves the whole frame. */
+    fun setPreviewFit(fit: dev.northbeam.model.PreviewFit) {
+        renderHandler.post { compositor?.setPreviewCover(fit == dev.northbeam.model.PreviewFit.FILL) }
+    }
+
     /**
      * Rotation from the Activity's visual Context (Surface.ROTATION_* constant).
      * The engine holds an Application Context, whose getDisplay() throws on Android 17.

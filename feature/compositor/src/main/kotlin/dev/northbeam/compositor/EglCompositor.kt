@@ -47,6 +47,9 @@ class EglCompositor(
     private var frameAvailable = false
     private var cameraRotationDeg = 0f
     private var cameraMirror = false
+    /** Preview blit mode: cover-crop (FILL) vs letterbox (FIT), without distorting the FBO. */
+    @Volatile
+    private var previewCover = true
     private val texMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
     private var running = false
@@ -64,6 +67,11 @@ class EglCompositor(
 
     fun setCameraBufferSize(width: Int, height: Int) {
         synchronized(lock) { cameraSurfaceTexture?.setDefaultBufferSize(width, height) }
+    }
+
+    /** FILL cover-crops the FBO to the preview surface; FIT preserves it with letterbox bars. */
+    fun setPreviewCover(cover: Boolean) {
+        previewCover = cover
     }
 
     fun start(preview: Surface?) {
@@ -143,9 +151,22 @@ class EglCompositor(
             }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
 
-            listOf(previewSurface, encoderSurface).filter { it != EGL14.EGL_NO_SURFACE }.forEach { target ->
+            listOf(previewSurface, encoderSurface).filter { it != EGL14.EGL_NO_SURFACE }.forEachIndexed { index, target ->
                 if (EGL14.eglMakeCurrent(display, target, target, context)) {
-                    GLES30.glViewport(0, 0, width, height)
+                    val dims = IntArray(2)
+                    val ok = EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, dims, 0,
+                        EGL14.EGL_HEIGHT, dims, 1)
+                    val sw = if (ok && dims[0] > 0) dims[0] else width
+                    val sh = if (ok && dims[1] > 0) dims[1] else height
+                    // The encoder always matches the FBO aspect; preview follows FIT/FILL.
+                    val cover = index == 1 || previewCover
+                    val scale = if (cover) maxOf(sw.toFloat() / width, sh.toFloat() / height)
+                                else minOf(sw.toFloat() / width, sh.toFloat() / height)
+                    val vw = (width * scale).toInt().coerceAtLeast(1)
+                    val vh = (height * scale).toInt().coerceAtLeast(1)
+                    val vx = (sw - vw) / 2
+                    val vy = (sh - vh) / 2
+                    GLES30.glViewport(vx, vy, vw, vh)
                     GLES30.glClearColor(0f, 0f, 0f, 1f)
                     GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                     drawBlit(fboTexture)

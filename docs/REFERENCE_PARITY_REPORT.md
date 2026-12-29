@@ -27,9 +27,13 @@ Legend: ✅ verified with stated evidence · 🟡 source implemented, device/aut
 
 **Current global status:** automated compile/unit-test/`assembleDebug` gate **passed** on
 `715d560` (CI run `52484124644`; unit tests cover `RtmpValidation`, quality labels and
-overlay-layer serialization round-trip). **No real-device verification has passed yet**; ADB
-wireless pairing to SM-A175F failed and is deferred. All 🟡 rows below are source-complete but
-await on-device visual, interaction and functionality verification.
+overlay-layer serialization round-trip). Android MCP connected to SM-A175F on 2026-12-29:
+the APK was installed manually, S01 launch UI was verified on-device via `android_ui_inspect`,
+and a camera-permission crash in `StudioEngine.updateCameraTransform` (`Application Context
+getDisplay()` on Android 17) was captured via `android_crash_report` and fixed in `bff65a1`
+(together with immersive fullscreen). **No row has passed the full real-device gate yet**;
+re-verification of `bff65a1` on SM-A175F is in progress. All 🟡 rows below are source-complete
+but await on-device visual, interaction and functionality verification.
 
 ## 1. Navigation shell and screen inventory
 
@@ -76,7 +80,7 @@ Where the reference exposes these controls, this app displays an explicit
 
 ## 4. Outstanding parity work
 
-1. Real-device install and screen-by-screen visual comparison on SM-A175F (blocked on ADB pairing).
+1. Re-install `bff65a1` on SM-A175F and run screen-by-screen visual/interaction/functionality comparison (MCP connected; ADB wireless pairing remains unavailable).
 2. On-device interaction and functionality verification of every 🟡 row above.
 3. Close open discrepancies O05–O09 (audio meters, MediaProjection, gizmo editor, live end summary, typography verification).
 4. M5 official Google OAuth + YouTube Data API v3 using our own Google Cloud client (GitHub Secrets), keeping manual RTMP keys fully offline.

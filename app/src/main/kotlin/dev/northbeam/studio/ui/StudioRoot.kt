@@ -124,7 +124,6 @@ fun StudioRoot(container: AppContainer) {
                             vm = vm,
                             quality = setup.quality,
                             effect = effect,
-                            previewFit = settings.previewFit,
                             cameraEnabled = cameraEnabled,
                             captureBridge = captureBridge,
                         )

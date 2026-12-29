@@ -10,9 +10,7 @@ import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +21,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import dev.northbeam.model.PreviewFit
 import dev.northbeam.model.QualityProfile
 import dev.northbeam.studio.StudioViewModel
 import dev.northbeam.studio.ui.theme.NorthbeamTokens
@@ -63,7 +60,6 @@ fun StudioPreviewLayer(
     vm: StudioViewModel,
     quality: QualityProfile,
     effect: PreviewEffectState,
-    previewFit: PreviewFit,
     cameraEnabled: Boolean,
     captureBridge: PreviewCaptureBridge,
     modifier: Modifier = Modifier,
@@ -124,11 +120,8 @@ fun StudioPreviewLayer(
                     } else colorEffect)
                 }
             },
-            modifier = if (previewFit == PreviewFit.FIT) {
-                Modifier.fillMaxWidth().aspectRatio(quality.width.toFloat() / quality.height.toFloat())
-            } else {
-                Modifier.fillMaxSize()
-            },
+            // Full-bleed window surface; FIT/FILL cropping is performed aspect-correctly in EglCompositor.
+            modifier = Modifier.fillMaxSize(),
         )
         if (!cameraEnabled) {
             CameraOffOverlay()
