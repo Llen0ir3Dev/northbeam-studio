@@ -31,8 +31,8 @@ fun SourcesScreen(vm: StudioViewModel) {
     ) {
         SectionCard(
             title = "Sources & layers",
-            subtitle = "Camera, image, text and positioning become interactive in Milestone 4. " +
-                "Text layers are shown here to verify local persistence.",
+            subtitle = "Layer persistence and quick text editing. Full Media, Text and layer " +
+                "order controls are available in My Studio (third LIVE pager page).",
             badge = scene?.name ?: "No scene",
         ) {
             scene?.layers?.forEach { layer ->
