@@ -97,6 +97,8 @@ class StudioEngine(
     @Volatile
     private var cameraEnabled = true
     @Volatile
+    private var displayRotation = Surface.ROTATION_0
+    @Volatile
     private var previewAttached = false
     @Volatile
     private var broadcasting = false
@@ -218,6 +220,19 @@ class StudioEngine(
     /** Hide the camera layer in both preview and encode (audio continues). */
     fun setCameraEnabled(enabled: Boolean) {
         cameraEnabled = enabled
+    }
+
+    /**
+     * Rotation from the Activity's visual Context (Surface.ROTATION_* constant).
+     * The engine holds an Application Context, whose getDisplay() throws on Android 17.
+     */
+    fun setDisplayRotation(rotation: Int) {
+        if (displayRotation == rotation) return
+        displayRotation = rotation
+        renderHandler.post {
+            val comp = compositor ?: return@post
+            camera.cameraId?.let { updateCameraTransform(comp, it) }
+        }
     }
 
     /**
@@ -350,14 +365,14 @@ class StudioEngine(
     private fun updateCameraTransform(comp: EglCompositor, cameraId: String) {
         val chars = camera.characteristicsFor(cameraId)
         val sensorOrientation = chars?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
-        val displayRotation = when (context.display?.rotation) {
+        val displayDeg = when (displayRotation) {
             Surface.ROTATION_90 -> 90
             Surface.ROTATION_180 -> 180
             Surface.ROTATION_270 -> 270
             else -> 0
         }
         val isFront = chars?.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
-        cameraRotationDeg = ((sensorOrientation - displayRotation + 360) % 360).toFloat()
+        cameraRotationDeg = ((sensorOrientation - displayDeg + 360) % 360).toFloat()
         _maxZoom.value = (chars?.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f).coerceAtLeast(1f)
         comp.setCameraTransform(cameraRotationDeg, mirror && isFront)
     }
