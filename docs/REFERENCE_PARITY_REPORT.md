@@ -26,7 +26,7 @@ Legend: ✅ verified with stated evidence · 🟡 source implemented, device/aut
 ⬜ not implemented (explicitly labeled in UI where interactive) · 🚫 excluded by Community Edition scope.
 
 **Current global status:** automated compile/unit-test/`assembleDebug` gate **passed** on
-`15912f6` (CI run `52482315795`). **No real-device verification has passed yet**; ADB wireless
+`6cb1ade` (CI run `52483036502`). **No real-device verification has passed yet**; ADB wireless
 pairing to SM-A175F failed and is deferred. All 🟡 rows below are source-complete but await
 on-device visual, interaction and functionality verification.
 
