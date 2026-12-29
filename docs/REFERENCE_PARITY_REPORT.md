@@ -26,9 +26,10 @@ Legend: ✅ verified with stated evidence · 🟡 source implemented, device/aut
 ⬜ not implemented (explicitly labeled in UI where interactive) · 🚫 excluded by Community Edition scope.
 
 **Current global status:** automated compile/unit-test/`assembleDebug` gate **passed** on
-`6cb1ade` (CI run `52483036502`). **No real-device verification has passed yet**; ADB wireless
-pairing to SM-A175F failed and is deferred. All 🟡 rows below are source-complete but await
-on-device visual, interaction and functionality verification.
+`715d560` (CI run `52484124644`; unit tests cover `RtmpValidation`, quality labels and
+overlay-layer serialization round-trip). **No real-device verification has passed yet**; ADB
+wireless pairing to SM-A175F failed and is deferred. All 🟡 rows below are source-complete but
+await on-device visual, interaction and functionality verification.
 
 ## 1. Navigation shell and screen inventory
 
