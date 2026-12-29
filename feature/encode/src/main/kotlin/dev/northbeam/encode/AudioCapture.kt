@@ -16,6 +16,10 @@ class AudioCapture(
     val minBufferSize: Int = AudioRecord.getMinBufferSize(sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
         .coerceAtLeast(sampleRate / 10 * channelCount * 2)
 
+    /** When muted, captured frames are replaced with digital silence so AAC stays continuous. */
+    @Volatile
+    var muted: Boolean = false
+
     fun start(): Boolean {
         if (record != null) return true
         val r = try {
@@ -44,7 +48,12 @@ class AudioCapture(
     /** Reads interleaved 16-bit PCM into [buffer]; returns byte count, or 0 if none available. */
     fun read(buffer: ByteBuffer): Int {
         val r = record ?: return 0
-        return runCatching { r.read(buffer, buffer.remaining()) }.getOrDefault(0)
+        val bytes = runCatching { r.read(buffer, buffer.remaining()) }.getOrDefault(0)
+        if (muted && bytes > 0) {
+            val pos = buffer.position()
+            for (i in pos until pos + bytes) buffer.put(i, 0)
+        }
+        return bytes
     }
 
     fun stop() {

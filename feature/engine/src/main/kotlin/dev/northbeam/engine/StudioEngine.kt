@@ -93,6 +93,10 @@ class StudioEngine(
     @Volatile
     private var mirror = false
     @Volatile
+    private var micMuted = false
+    @Volatile
+    private var cameraEnabled = true
+    @Volatile
     private var previewAttached = false
     @Volatile
     private var broadcasting = false
@@ -205,6 +209,17 @@ class StudioEngine(
         }
     }
 
+    /** Replace microphone PCM with silence while keeping AAC frames continuous. */
+    fun setMicMuted(muted: Boolean) {
+        micMuted = muted
+        encoder?.micMuted = muted
+    }
+
+    /** Hide the camera layer in both preview and encode (audio continues). */
+    fun setCameraEnabled(enabled: Boolean) {
+        cameraEnabled = enabled
+    }
+
     /**
      * Start live publishing and/or local MP4 recording from one hardware encode pass.
      * Calling without destinations and without [recordFile] is rejected.
@@ -247,6 +262,7 @@ class StudioEngine(
             )
             val rec = recordFile?.let { Mp4Recorder(it) }
             val enc = MediaEncoderPipeline(cfg, AudioCapture(cfg.sampleRate, cfg.channelCount))
+            enc.micMuted = micMuted
             enc.addSink(fanout)
             fanout.configure(targets, cfg.width, cfg.height, cfg.fps)
             fanout.startAll()
@@ -480,7 +496,8 @@ class StudioEngine(
     }.getOrNull()
 
     private fun EglCompositor.renderSceneWithOverlays(scene: Scene, textures: Map<String, Int>) {
-        runCatching { render(scene, textures) }.onFailure {
+        val effective = if (cameraEnabled) scene else scene.copy(layers = scene.layers.filterNot { it is Layer.Camera })
+        runCatching { render(effective, textures) }.onFailure {
             _stats.value = _stats.value.copy(lastError = "Render error: ${it.message}")
         }
     }

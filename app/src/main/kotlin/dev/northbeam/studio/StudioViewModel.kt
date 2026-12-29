@@ -1,6 +1,10 @@
 package dev.northbeam.studio
 
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Environment
+import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.northbeam.camera2.CameraState
@@ -14,12 +18,17 @@ import dev.northbeam.model.RtmpValidation
 import dev.northbeam.model.Scene
 import dev.northbeam.model.StreamSetup
 import dev.northbeam.model.StreamStats
+import dev.northbeam.model.Transform
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,10 +48,16 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
     val cameraState: StateFlow<CameraState> = engine.cameraState
     val maxZoom: StateFlow<Float> = engine.maxZoom
     val activeSceneId = MutableStateFlow(LocalStore.DEFAULT_SCENE.id)
+    val activeScene: StateFlow<Scene> = combine(scenes, activeSceneId) { list, id ->
+        list.firstOrNull { it.id == id } ?: LocalStore.DEFAULT_SCENE
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LocalStore.DEFAULT_SCENE)
     val mirror = MutableStateFlow(false)
     val flashMode = MutableStateFlow(FlashMode.OFF)
     val torch = MutableStateFlow(false)
+    val micMuted = MutableStateFlow(false)
+    val cameraEnabled = MutableStateFlow(true)
     val localRecording = MutableStateFlow(false)
+    val localMedia = MutableStateFlow<List<File>>(emptyList())
 
     init {
         viewModelScope.launch {
@@ -53,6 +68,7 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
                 engine.setScene(list.firstOrNull { it.id == activeSceneId.value } ?: LocalStore.DEFAULT_SCENE)
             }
         }
+        refreshLocalMedia()
     }
 
     fun selectScene(id: String) {
@@ -65,11 +81,25 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
         val setup = streamSetup.value
         val selectedIds = setup.selectedDestinationIds
         val selected = destinations.value.filter { it.enabled && it.id in selectedIds }
-        val recordFile = if (record) newRecordingFile() else null
-        return engine.startBroadcast(selected, setup.quality, setup.audio, recordFile)
+        val recordFile = if (record) newRecordingFile("northbeam-live") else null
+        val result = engine.startBroadcast(selected, setup.quality, setup.audio, recordFile)
+        if (result.isSuccess && record) refreshLocalMedia()
+        return result
     }
 
-    fun stopBroadcast() = engine.stopBroadcast()
+    /** VIDEO mode: local-only MP4 recording through the same hardware encode pass. */
+    fun startLocalRecording(): Result<Unit> {
+        localRecording.value = true
+        val setup = streamSetup.value
+        val result = engine.startBroadcast(emptyList(), setup.quality, setup.audio, newRecordingFile("northbeam-video"))
+        if (result.isSuccess) refreshLocalMedia()
+        return result
+    }
+
+    fun stopBroadcast() {
+        engine.stopBroadcast()
+        refreshLocalMedia()
+    }
 
     fun switchCamera() = engine.switchCamera(streamSetup.value.quality)
 
@@ -92,11 +122,54 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
         engine.setMirror(enabled)
     }
 
-    private fun newRecordingFile(): File {
+    fun setMicMuted(enabled: Boolean) {
+        micMuted.value = enabled
+        engine.setMicMuted(enabled)
+        updateStreamSetup { it.copy(audio = it.audio.copy(micMuted = enabled)) }
+    }
+
+    fun setCameraEnabled(enabled: Boolean) {
+        cameraEnabled.value = enabled
+        engine.setCameraEnabled(enabled)
+    }
+
+    /** PHOTO mode: capture the composited preview (including overlays) to device Pictures. */
+    fun capturePhoto(bitmap: Bitmap): Result<File> = runCatching {
+        val dir = File(getApplication<android.app.Application>().getExternalFilesDir(Environment.DIRECTORY_PICTURES), "northbeam")
+        dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val file = File(dir, "northbeam-photo-$stamp.jpg")
+        FileOutputStream(file).use { out ->
+            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)) { "JPEG encode failed" }
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Northbeam")
+        }
+        runCatching {
+            getApplication<android.app.Application>().contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values,
+            )
+        }
+        refreshLocalMedia()
+        file
+    }
+
+    fun refreshLocalMedia() = viewModelScope.launch(Dispatchers.IO) {
+        val movies = File(getApplication<android.app.Application>().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "northbeam")
+        val pictures = File(getApplication<android.app.Application>().getExternalFilesDir(Environment.DIRECTORY_PICTURES), "northbeam")
+        val files = (movies.listFiles().orEmpty() + pictures.listFiles().orEmpty())
+            .filter { it.isFile && (it.extension.equals("mp4", true) || it.extension.equals("jpg", true)) }
+            .sortedByDescending { it.lastModified() }
+        withContext(Dispatchers.Main) { localMedia.value = files }
+    }
+
+    private fun newRecordingFile(prefix: String): File {
         val dir = File(getApplication<android.app.Application>().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "northbeam")
         dir.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        return File(dir, "northbeam-$stamp.mp4")
+        return File(dir, "$prefix-$stamp.mp4")
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) = viewModelScope.launch {
@@ -112,6 +185,10 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
 
     fun updateDescription(description: String) = viewModelScope.launch {
         store.updateStreamSetup { it.copy(description = description) }
+    }
+
+    fun updateStreamSetup(transform: (StreamSetup) -> StreamSetup) = viewModelScope.launch {
+        store.updateStreamSetup(transform)
     }
 
     fun addDestination(label: String, rtmpUrl: String, streamKey: String, username: String? = null): Result<Unit> {
@@ -186,12 +263,42 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
         }
     }
 
-    fun addTextLayer(sceneId: String, text: String) = viewModelScope.launch {
+    fun addTextLayer(sceneId: String, text: String, template: String = "TITLE") = viewModelScope.launch {
         val id = "text-${UUID.randomUUID()}"
         store.updateScenes { list ->
             list.map { scene ->
                 if (scene.id != sceneId) scene
-                else scene.copy(layers = scene.layers + Layer.Text(id = id, name = "Text ${scene.layers.size + 1}", content = text))
+                else scene.copy(layers = scene.layers + Layer.Text(
+                    id = id,
+                    name = "Text ${scene.layers.size + 1}",
+                    content = text,
+                    template = template,
+                    transform = Transform(x = 0.5f, y = 0.22f),
+                ))
+            }
+        }
+    }
+
+    fun addImageLayer(sceneId: String, uri: Uri, displayName: String) = viewModelScope.launch {
+        val id = "image-${UUID.randomUUID()}"
+        store.updateScenes { list ->
+            list.map { scene ->
+                if (scene.id != sceneId) scene
+                else scene.copy(layers = scene.layers + Layer.Image(
+                    id = id,
+                    name = displayName.ifBlank { "Image ${scene.layers.size + 1}" },
+                    uri = uri.toString(),
+                    transform = Transform(x = 0.5f, y = 0.5f, scale = 0.5f),
+                ))
+            }
+        }
+    }
+
+    fun updateLayer(sceneId: String, layerId: String, transform: (Layer) -> Layer) = viewModelScope.launch {
+        store.updateScenes { list ->
+            list.map { scene ->
+                if (scene.id != sceneId) scene
+                else scene.copy(layers = scene.layers.map { if (it.id == layerId) transform(it) else it })
             }
         }
     }

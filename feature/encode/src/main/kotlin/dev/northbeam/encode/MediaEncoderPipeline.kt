@@ -32,6 +32,10 @@ class MediaEncoderPipeline(
     var videoSurface: Surface? = null
         private set
 
+    var micMuted: Boolean
+        get() = audioCapture.muted
+        set(value) { audioCapture.muted = value }
+
     @Volatile
     var error: String? = null
         private set
