@@ -33,36 +33,34 @@ Measured directly from `com.prism.live` 5.5.2 APK resources and official Play sc
 | # | Screen | Tabs / routes | Implemented in this repo | Reference (5.5.2) |
 |---|---|---|---|---|
 | S01 | Entry / Launch | — | Offline-first entry, no login | Direct entry to S02 |
-| S02 | Home / Main Branch | LIVE · CONNECT · PHOTO · VIDEO | Implemented as six-tab shell (Studio, Scenes, Sources, Destinations, Settings, Device) | Mirrors `[R] main_branch_tab_*` |
-| S03 | Live Studio (center) | Studio tab | Camera2 preview + controls (Milestone 2) | Full-bleed compositor preview, top bar, status strip, bottom menubar |
-| S04 | Go Live / Stream Setup | Studio tab | Broadcast details, destinations, disabled GO LIVE | Destinations, broadcast info, quality, advanced, recording |
-| S05 | Destination Manager | Destinations tab | Manual RTMP/RTMPS destinations, URL validation, Keystore-encrypted keys | Destination list + YouTube row (Google sign-in planned M5) |
-| S06 | My Studio (Source Library) | Sources tab | Source/asset placeholders | Photos, Videos, Music, Text, QR, Web, Playlists, Applied |
-| S07 | Overlay Editor | — | Scene layers list (persisted) | Canvas, gizmo handles, inspector |
-| S08 | Text Overlay Studio | — | Text layer model (persisted) | Template categories |
-| S09 | Effects Panel | — | Not implemented | Color, Blur, Chroma Key, Beauty, Stickers/Masks, Favorites, Search |
-| S10 | Camera Pro Panel | Studio tab | Flip, zoom, tap focus, flash, torch, mirror (Milestone 2) | AF/MF, manual focus, exposure, WB, zoom slider |
-| S11 | Audio Mixer | — | Audio config persisted (sample rate, bitrate, gains, mute/solo) | Per-bus volume meters/sliders |
-| S12 | Screen Broadcast Control | — | Not implemented | Share entire screen / one app |
-| S13 | Scene Manager | Scenes tab | Scene list, order, layers persisted | Scene strip, `+ New`, reorder |
-| S14 | Recording & Media | — | Mp4Recorder planned (M3) | Record toggle, recordings list |
-| S15 | Settings | Settings tab | Dark theme, preview fit, auto-rotate, haptics, defaults, health HUD, thermal preference, 60fps experimental, auto-save title | Settings groups |
-| S16 | Live End / Session Summary | — | Stream stats placeholders | Duration, bitrate, share |
+| S02 | Home / Main Branch | 4 modes `CONNECT · LIVE · VIDEO · PHOTO` + 3 horizontal pages | `StudioRoot.kt`: 4-mode bar, pager (`Video only mode` \| `Live streaming screen` \| `My Studio`), `⋮` More menu; CONNECT explicitly excluded | Mirrors `[R] main_branch_tab_*` |
+| S03 | Live Studio (center) | LIVE page | Full-bleed shared EGL preview, quick-setting strip, LIVE badge, END transition, effects/beauty/chat/edit/share dock | Full-bleed compositor preview, top bar, status strip, bottom menubar |
+| S04 | Go Live / Stream Setup | LIVE page → prep sheet | `GoLivePrepSheet`: title, description, quality, multistream, local record, `#EFFC35` Go Live CTA | Destinations, broadcast info, quality, advanced, recording |
+| S05 | Destination Manager | More → Destinations | Manual RTMP/RTMPS destinations, URL validation, Keystore-encrypted keys | Destination list + YouTube row (Google sign-in planned M5) |
+| S06 | My Studio (Source Library) | 3rd pager page | `Media` (photo picker → composited image layers), `Playlist`, `Text`, `Widget`, `Edit` | Photos, Videos, Music, Text, QR, Web, Playlists, Applied |
+| S07 | Overlay Editor | My Studio → Edit | Layer order/visibility/delete + text inspector sliders (canvas gizmo pending) | Canvas, gizmo handles, inspector |
+| S08 | Text Overlay Studio | My Studio → Text | 6 template categories + static Canvas text overlays | Template categories |
+| S09 | Effects Panel | Effects dock → sheet | 7 categories, 8 Color grades + preview blur, 60dp/10dp tiles; cloud/chroma/AI labeled excluded | Color, Blur, Chroma Key, Beauty, Stickers/Masks, Favorites, Search |
+| S10 | Camera Pro Panel | Quick strip + More | Flash, torch, mic mute, camera on/off, fit/full, mirror, AF, zoom, stats; manual exposure/ISO excluded | AF/MF, manual focus, exposure, WB, zoom slider |
+| S11 | Audio Mixer | — | `AudioConfig` persisted + mic mute; live meters planned | Per-bus volume meters/sliders |
+| S12 | Screen Broadcast Control | — | Not implemented (planned M6) | Share entire screen / one app |
+| S13 | Scene Manager | More → Scenes | Scene list, order, layers persisted | Scene strip, `+ New`, reorder |
+| S14 | Recording & Media | VIDEO/PHOTO → media sheet | Local MP4 recording, JPEG capture, `LocalMediaSheet` + `FileProvider` open | Record toggle, recordings list |
+| S15 | Settings | More → Settings | Dark theme, preview fit, auto-rotate, haptics, defaults, health HUD, thermal preference, 60fps experimental, auto-save title | Settings groups |
+| S16 | Live End / Session Summary | LIVE → END | 3-second countdown + Cancel/End now; post-stream summary planned | Duration, bitrate, share |
 
-## Implemented milestone status (M1/M2)
+## Implemented milestone status (M1–M4, source complete; device verification pending)
 
-- M1: six-tab shell, DataStore persistence, manual RTMP destinations, scene/layer persistence, settings, device diagnostics, disabled chat placeholder.
+- M1: DataStore persistence, manual RTMP destinations, settings, device diagnostics, disabled chat placeholder.
 - M2: Camera2 preview session (flip, zoom, tap-to-focus, AF/AE control, flash/torch/mirror), capability probe.
-- M3 (in progress): OpenGL ES 3.0 EGL compositor, hardware AVC/AAC MediaCodec pipeline, MediaMuxer local recording, in-house RTMP/RTMPS publisher with reconnect and multistream fan-out.
+- M3: OpenGL ES 3.0 EGL compositor, hardware AVC/AAC MediaCodec pipeline, MediaMuxer local recording, in-house RTMP/RTMPS publisher with reconnect and multistream fan-out.
+- M4: 4-mode/3-page reference shell, shared full-bleed preview, live controls, effects preview grades, My Studio Media/Text overlays, VIDEO/PHOTO capture, local media browser.
 
-## Known visual discrepancies (to be resolved in M3+)
+See [REFERENCE_PARITY_REPORT.md](REFERENCE_PARITY_REPORT.md) for the strict six-gate validation matrix.
+
+## Known visual discrepancies
 
 Full tracking, IDs and evidence: [VISUAL_DISCREPANCY_REPORT.md](VISUAL_DISCREPANCY_REPORT.md).
 
-- O01: bottom navigation model is a 6-tab Compose Navigation shell; the reference uses a
-  4-mode `CONNECT · LIVE · VIDEO · PHOTO` bar plus horizontal swipe to My Studio / video-only.
-  Bar colors and typography now match measured reference tokens.
-- O02: studio screen lacks the top quick-setting strip (flash, mic, camera, fit/full, mirror,
-  AF/MF, resolution, stats) and effects dock; M3 wiring is in progress.
-- O04–O08: effect panel, audio mixer, screen broadcast control, overlay editor, text overlay
-  studio, recording list and live end summary are not yet implemented (Planned per roadmap).
+- O01–O04, O07–O09: source parity implemented; **on-device screenshot/interaction comparison still pending**.
+- O05–O06: audio mixer meters and MediaProjection remain planned.

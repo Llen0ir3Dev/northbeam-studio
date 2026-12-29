@@ -5,6 +5,8 @@ All notable changes to Northbeam Studio are documented here. The format follows 
 ## [Unreleased]
 
 ### In development
+- PRISM 5.5.2 reference navigation shell: `CONNECT · LIVE · VIDEO · PHOTO` mode bar, 3 horizontal pages (`Video only mode` / `Live streaming screen` / `My Studio`), single shared full-bleed EGL preview, `⋮` More menu, live badge and 3-second END transition, Go Live prep sheet, effects panel (60dp/10dp tiles), My Studio Media/Text overlays, VIDEO local MP4 recording, PHOTO JPEG capture, local media browser.
+- Strict screen-by-screen parity report (`docs/REFERENCE_PARITY_REPORT.md`) with six independent validation gates.
 - Official Northbeam Studio logo: editable 1024×1024 vector master (`branding/logo-master.svg`), PNG exports (1024/512/192/96 + transparent) and Android adaptive launcher icon within the 66dp safe zone.
 - Measured design tokens from `com.prism.live` 5.5.2 resources and official Play screenshots (`docs/DESIGN_TOKENS.md`), centralized in `NorthbeamTokens`, with screen inventory (`docs/UI_SPECIFICATION.md`) and visual discrepancy report (`docs/VISUAL_DISCREPANCY_REPORT.md`).
 - Camera2 live preview and camera controls (M2).
