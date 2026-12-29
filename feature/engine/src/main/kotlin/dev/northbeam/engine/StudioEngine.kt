@@ -2,7 +2,14 @@ package dev.northbeam.engine
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.hardware.camera2.CameraCharacteristics
+import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -23,6 +30,7 @@ import dev.northbeam.encode.MediaEncoderPipeline
 import dev.northbeam.encode.Mp4Recorder
 import dev.northbeam.model.AudioConfig
 import dev.northbeam.model.Destination
+import dev.northbeam.model.Layer
 import dev.northbeam.model.QualityProfile
 import dev.northbeam.model.Scene
 import dev.northbeam.model.StreamState
@@ -94,11 +102,13 @@ class StudioEngine(
     private var lastVideoBytes = 0L
     private var lastAudioBytes = 0L
     private var frameRateMs = 1000L / 30L
+    /** Overlay textures keyed by layer id, uploaded on the render thread. */
+    private var currentOverlayTextures: Map<String, Int> = emptyMap()
 
     private val renderTask = object : Runnable {
         override fun run() {
             if (!renderThread.isAlive) return
-            compositor?.runCatchingRender(activeScene)
+            compositor?.renderSceneWithOverlays(activeScene, currentOverlayTextures)
             renderHandler.postDelayed(this, frameRateMs)
         }
     }
@@ -115,6 +125,7 @@ class StudioEngine(
 
     fun setScene(scene: Scene) {
         activeScene = scene
+        renderHandler.post { syncOverlayTextures(scene) }
     }
 
     /** Apply preview/encode quality before starting a broadcast (not changed mid-stream). */
@@ -147,6 +158,7 @@ class StudioEngine(
                 }
                 compositor = comp
                 comp.setCameraBufferSize(quality.width, quality.height)
+                syncOverlayTextures(activeScene)
                 openInitialCamera(comp, quality)
                 if (!renderHandler.hasCallbacks(renderTask)) renderHandler.post(renderTask)
                 _stats.value = _stats.value.copy(state = StreamState.PREVIEW)
@@ -298,6 +310,8 @@ class StudioEngine(
         detachPreview()
         renderHandler.removeCallbacks(renderTask)
         renderHandler.post {
+            currentOverlayTextures.values.forEach { runCatching { compositor?.deleteTexture(it) } }
+            currentOverlayTextures = emptyMap()
             compositor?.release()
             compositor = null
         }
@@ -391,8 +405,82 @@ class StudioEngine(
         runCatching { latch.await(5, TimeUnit.SECONDS) }
     }
 
-    private fun EglCompositor.runCatchingRender(scene: Scene) {
-        runCatching { render(scene) }.onFailure {
+    /** Reconcile GPU textures with the active scene's text/image layers on the render thread. */
+    private fun syncOverlayTextures(scene: Scene) {
+        val comp = compositor ?: return
+        val layerTextures = mutableMapOf<String, Int>()
+        scene.layers.filter { it is Layer.Text || it is Layer.Image }.forEach { layer ->
+            val bitmap = when (layer) {
+                is Layer.Text -> renderTextBitmap(layer)
+                is Layer.Image -> loadImageBitmap(layer.uri)
+                else -> null
+            }
+            val tex = bitmap?.let { comp.uploadBitmapTexture(it) } ?: 0
+            if (tex != 0) layerTextures[layer.id] = tex else comp.deleteTexture(tex)
+        }
+        currentOverlayTextures = layerTextures
+    }
+
+    private fun renderTextBitmap(layer: Layer.Text): Bitmap {
+        val width = 1024
+        val height = 256
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val size = layer.fontSizeSp.coerceIn(12f, 120f) * 2f
+        val outline = layer.outlineWidth > 0f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            isFakeBoldText = true
+            if (outline) {
+                style = Paint.Style.STROKE
+                strokeWidth = layer.outlineWidth * 2f
+                color = Color.BLACK
+            } else {
+                color = layer.colorArgb
+            }
+        }
+        val lines = layer.content.replace("\\n", "\n").split("\n")
+        val lineHeight = size * 1.25f
+        val startY = height / 2f - (lines.size - 1) * lineHeight / 2f
+        lines.forEachIndexed { index, line ->
+            var drawn = line
+            while (drawn.isNotEmpty() && paint.measureText(drawn) > width - 32f) {
+                drawn = drawn.dropLast(1)
+            }
+            val y = startY + index * lineHeight
+            if (outline) {
+                canvas.drawText(drawn, width / 2f, y, paint)
+                paint.style = Paint.Style.FILL
+                paint.color = layer.colorArgb
+            }
+            canvas.drawText(drawn, width / 2f, y, paint)
+            if (outline) {
+                paint.style = Paint.Style.STROKE
+                paint.color = Color.BLACK
+            }
+        }
+        return bitmap
+    }
+
+    private fun loadImageBitmap(uri: String): Bitmap? = runCatching {
+        val stream = context.contentResolver.openInputStream(Uri.parse(uri)) ?: return null
+        stream.use { input ->
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeStream(input, null, bounds)
+            val maxSide = 1024
+            val scale = maxOf(bounds.outWidth, bounds.outHeight).toFloat() / maxSide
+            val sample = if (scale > 1f) (scale.toInt().coerceAtLeast(1)) else 1
+            context.contentResolver.openInputStream(Uri.parse(uri))?.use { second ->
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                BitmapFactory.decodeStream(second, null, options)
+            }
+        }
+    }.getOrNull()
+
+    private fun EglCompositor.renderSceneWithOverlays(scene: Scene, textures: Map<String, Int>) {
+        runCatching { render(scene, textures) }.onFailure {
             _stats.value = _stats.value.copy(lastError = "Render error: ${it.message}")
         }
     }

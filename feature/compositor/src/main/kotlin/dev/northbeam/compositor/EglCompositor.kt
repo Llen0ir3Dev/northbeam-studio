@@ -119,7 +119,7 @@ class EglCompositor(
         synchronized(lock) { frameAvailable = true }
     }
 
-    fun render(scene: Scene, imageTextures: Map<String, Int> = emptyMap()) {
+    fun render(scene: Scene, imageTextures: Map<String, Int> = emptyMap(), maxTextureSize: Int = 2048) {
         synchronized(lock) {
             if (!running) return
             EGL14.eglMakeCurrent(display, pbufferSurface, pbufferSurface, context)
