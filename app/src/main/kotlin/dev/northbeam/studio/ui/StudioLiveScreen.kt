@@ -420,6 +420,7 @@ fun VideoOnlyPage(vm: StudioViewModel, onMore: () -> Unit) {
 }
 
 /** VIDEO bottom mode: local-only MP4 capture from the hardware encode pass. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoCapturePage(
     vm: StudioViewModel,
@@ -505,6 +506,7 @@ fun VideoCapturePage(
 }
 
 /** PHOTO bottom mode: captures the composited EGL preview to Pictures/Northbeam. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotoCapturePage(
     vm: StudioViewModel,
