@@ -159,7 +159,7 @@ class StudioViewModel(application: android.app.Application) : AndroidViewModel(a
     fun refreshLocalMedia() = viewModelScope.launch(Dispatchers.IO) {
         val movies = File(getApplication<android.app.Application>().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "northbeam")
         val pictures = File(getApplication<android.app.Application>().getExternalFilesDir(Environment.DIRECTORY_PICTURES), "northbeam")
-        val files = (movies.listFiles().orEmpty() + pictures.listFiles().orEmpty())
+        val files = (movies.listFiles()?.asList().orEmpty() + pictures.listFiles()?.asList().orEmpty())
             .filter { it.isFile && (it.extension.equals("mp4", true) || it.extension.equals("jpg", true)) }
             .sortedByDescending { it.lastModified() }
         withContext(Dispatchers.Main) { localMedia.value = files }

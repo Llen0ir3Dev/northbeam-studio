@@ -522,7 +522,7 @@ fun PhotoCapturePage(
 
     Box(Modifier.fillMaxSize()) {
         if (!hasCameraPermission) PermissionPrompt(onRequestPermissions, Modifier.align(Alignment.Center))
-        ModeTopBar(title = "PHOTO", onMore = onMore, modifier = Modifier.align(Alignment.TopCenter))
+        ModeTopBar(title = "PHOTO", onMore = onMore, status = null, modifier = Modifier.align(Alignment.TopCenter))
         if (status != null) {
             Text(
                 status!!,
@@ -676,6 +676,7 @@ private fun EndLiveSheet(onCancel: () -> Unit, onEnd: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LocalMediaSheet(vm: StudioViewModel, onDismiss: () -> Unit) {
     val media by vm.localMedia.collectAsState()

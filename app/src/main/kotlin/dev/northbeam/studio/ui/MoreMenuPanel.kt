@@ -118,7 +118,7 @@ fun MoreMenuPanel(
             "Device diagnostics" to { onSecondary("device") },
         ).forEach { (label, action) ->
             Row(
-                Modifier.fillMaxWidth().clickable(action).padding(vertical = NorthbeamTokens.Spacing.Sm),
+                Modifier.fillMaxWidth().clickable { action() }.padding(vertical = NorthbeamTokens.Spacing.Sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -137,7 +137,7 @@ fun MoreMenuPanel(
 @Composable
 private fun MenuSwitch(label: String, state: String, checked: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick)
+        Modifier.fillMaxWidth().clickable { onClick() }
             .padding(vertical = NorthbeamTokens.Spacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

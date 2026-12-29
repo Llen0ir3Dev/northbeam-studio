@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -80,8 +81,8 @@ private val TEXT_TEMPLATES = listOf(
     "STICKER" to "LIVE",
 )
 
-private val TEXT_COLORS = listOf(
-    0xFFFFFFFF, 0xFFEFFC35, 0xFFFF273B, 0xFF34D3E8, 0xFFFFB300, 0xFF000000,
+private val TEXT_COLORS: List<Int> = listOf(
+    -1, 0xFFEFFC35.toInt(), 0xFFFF273B.toInt(), 0xFF34D3E8.toInt(), 0xFFFFB300.toInt(), 0xFF000000.toInt(),
 )
 
 /**
@@ -187,7 +188,7 @@ fun MyStudioPage(
                         scene = scene,
                         onAdd = { vm.addTextLayer(scene.id, it, template) },
                         onEdit = { editingLayer = it },
-                        onDelete = { vm.deleteLayer(scene.id, it.id) },
+                        onDelete = { vm.deleteLayer(scene.id, it) },
                     )
                     StudioTab.WIDGET -> NotImplementedPanel(
                         title = "Widget",
@@ -398,7 +399,7 @@ private fun SourceActionRow(
     Row(
         Modifier.fillMaxWidth()
             .background(NorthbeamTokens.Colors.SurfaceElevated, RoundedCornerShape(8.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(NorthbeamTokens.Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {

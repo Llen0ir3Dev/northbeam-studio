@@ -133,7 +133,6 @@ fun StudioRoot(container: AppContainer) {
                         StudioMode.CONNECT -> ConnectNotImplementedPanel(onUseLive = { mode = StudioMode.LIVE })
                         StudioMode.LIVE -> HorizontalPager(
                             state = pagerState,
-                            beyondBoundsPageCount = 0,
                             modifier = Modifier.fillMaxSize(),
                         ) { page ->
                             when (page) {

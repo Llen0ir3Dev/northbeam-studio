@@ -5,7 +5,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.SurfaceTexture
 import android.view.MotionEvent
-import android.view.RenderEffect
+import android.graphics.RenderEffect
 import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,7 +43,7 @@ class PreviewCaptureBridge {
 
 private data class PreviewGrade(val saturation: Float, val contrast: Float, val warmth: Float, val blur: Boolean)
 
-val PREVIEW_ORIGINAL = PreviewGrade(1f, 1f, 0f, false)
+private val PREVIEW_ORIGINAL = PreviewGrade(1f, 1f, 0f, false)
 
 /** Live color grading state hoisted to the root so Effects sheets on any page share one preview. */
 data class PreviewEffectState(
