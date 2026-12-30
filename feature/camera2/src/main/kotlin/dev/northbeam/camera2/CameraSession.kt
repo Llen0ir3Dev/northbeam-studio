@@ -98,7 +98,7 @@ class CameraSession(private val context: Context) {
             val chosen = chooseSize(sizes, targetSize)
             val sized = runCatching { surfaceTexture?.setDefaultBufferSize(chosen.width, chosen.height) }
             Log.i(TAG, "open gen=$gen id=$cameraId target=${targetSize.width}x${targetSize.height} " +
-                "chosen=${chosen.width}x${chosen.height} surfaceValid=${surface.isValid} genId=${surface.generationId} " +
+                "chosen=${chosen.width}x${chosen.height} surfaceValid=${surface.isValid} " +
                 "sized=${sized.isSuccess} available=${sizes.joinToString { "${it.width}x${it.height}" }}")
             if (sizes.isNotEmpty() && !sizes.contains(chosen)) {
                 Log.w(TAG, "Chosen preview size is not in HAL output size list; configure may fail")
@@ -192,7 +192,7 @@ class CameraSession(private val context: Context) {
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     if (gen != generation) return
                     Log.e(TAG, "onConfigureFailed size=${chosen.width}x${chosen.height} template=$template " +
-                        "surfaceValid=${surface.isValid} genId=${surface.generationId}")
+                        "surfaceValid=${surface.isValid}")
                     // Some HALs reject TEMPLATE_PREVIEW to a SurfaceTexture at
                     // record resolution; retry once with TEMPLATE_RECORD on the
                     // same live camera before reporting an error.

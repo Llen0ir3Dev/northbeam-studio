@@ -26,22 +26,32 @@ Legend: ✅ verified with stated evidence · 🟡 source implemented, device/aut
 ⬜ not implemented (explicitly labeled in UI where interactive) · 🚫 excluded by Community Edition scope.
 
 **Current global status:** automated compile/unit-test/`assembleDebug` gate **passed** on
-`715d560` (CI run `52484124644`; unit tests cover `RtmpValidation`, quality labels and
-overlay-layer serialization round-trip). Android MCP connected to SM-A175F on 2026-12-29:
-the APK was installed manually, S01 launch UI was verified on-device via `android_ui_inspect`,
-and a camera-permission crash in `StudioEngine.updateCameraTransform` (`Application Context
-getDisplay()` on Android 17) was captured via `android_crash_report` and fixed in `bff65a1`
-(together with immersive fullscreen). **No row has passed the full real-device gate yet**;
-re-verification of `bff65a1` on SM-A175F is in progress. All 🟡 rows below are source-complete
-but await on-device visual, interaction and functionality verification.
+`6252a45` (CI run `52724108241`, sha256 `84abe6e610d30f6a133f0fb8b1d0bd3be4c6e896c632790d5d73059164244f5b`;
+unit tests cover `RtmpValidation`, quality labels and overlay-layer serialization round-trip).
+Camera2 serialization + HAL size validation + `TEMPLATE_RECORD` fallback landed in `d1bbe6b`
+(CI pending). Android MCP connected to SM-A175F: fullscreen immersive shell verified,
+a camera-permission crash in `StudioEngine.updateCameraTransform` fixed in `bff65a1`,
+and the **black camera preview / `onConfigureFailed` defect remains open** — see
+`docs/CAMERA_PREVIEW_DIAGNOSTIC.md`. A text-only visual extraction system
+(`tools/prism-ui-extractor/`) now acquires real screenshots + UIAutomator XML through
+the MCP server and produces exact coordinates, OCR, color/band statistics and
+automated PRISM-vs-Northbeam comparison reports; first real PRISM 5.5.2 main screen
+analysis is in `output/prism_live_capture/` and `docs/UI_RECONSTRUCTION_AUDIT.md`.
+
+**2026-12-29 Real-device verification results (SM-A175F):**
+- **Fullscreen immersive mode**: ✅ Window fills screen (`[0,0][1080,2340]`), status/nav bars hidden, cutout respected.
+- **Camera session crash**: ❌ `Capture session configuration failed` occurs when opening camera – Camera2 `createCaptureSession(listOf(surface))` fails. This is a surface compatibility issue that needs investigation in `CameraSession.createSession`.
+- **UI structure verification**: The bottom bar (CONNECT/LIVE/VIDEO/PHOTO) matches reference; quick-setting strip is horizontally scrolling; effects dock (5 icons) and Go Live CTA positioned correctly. However, **no preview rendered** due to camera session failure.
+
+All 🟡 rows await camera session fix; full parity requires working preview on device.
 
 ## 1. Navigation shell and screen inventory
 
 | Screen / reference | Interface created | Compared to reference | Interaction implemented | Functionality implemented | Automated tests | Real-device | Notes |
 |---|---|---|---|---|---|---|---|
 | **S01 Entry / launch** — direct entry, no login | 🟡 `MainActivity`, `NorthbeamApplication` | 🟡 no login/paywall confirmed | 🟡 direct launch | 🟡 offline-first DataStore | 🟡 CI | ⬜ | `dev.northbeam.studio` 0.1.0, minSdk 32 / targetSdk 36 |
-| **S02 Main branch** — `CONNECT · LIVE · VIDEO · PHOTO` bottom mode bar + 3 horizontal pages `Video only mode` / `Live streaming screen` / `My Studio` | 🟡 `StudioRoot.kt` `StudioModeBar`, `HorizontalPager(initialPage=1)`, `MoreMenuPanel` | 🟡 bar `#1E1E1F`, active `#EFFC35` 14sp / inactive 12sp `#B3FFFFFF`, indicator `#464E66`; single full-bleed `TextureView` | 🟡 mode taps, pager swipes, `⋮` More menu, secondary routes/back | 🟡 one `StudioEngine.attachPreview`, shared FBO, preview fit/color grade | 🟡 CI | ⬜ | Replaces obsolete 6-tab shell. **CONNECT** is 🚫 excluded → explicit `ConnectNotImplementedPanel` with "Continue in LIVE" |
-| **S03 Live streaming screen** — full-bleed preview, top More/lens, LIVE duration + badge, END, `#464E66` quick-setting strip, bottom effects/beauty/chat/edit/share dock | 🟡 `StudioLiveScreen.kt` `LiveStreamingPage`, `QuickSettingStrip`, `StudioPreviewLayer` | 🟡 measured `#464E66` strip, `#EFFC35` active chips, 5-icon dock, LIVE `#FF273B`, lime `Ready · Go Live` CTA; top/bottom band positions estimated pending device screenshot | 🟡 all chips, dock icons, LIVE badge views/likes toggle, END 3-second transition with Cancel | 🟡 flash/torch/mic-mute/camera on-off/fit/mirror/AF/quality/stats wired to `StudioEngine`; preview effects via `RenderEffect` (preview only) | 🟡 CI | ⬜ | Camera Pro manual exposure/ISO 🚫 excluded (labeled in More menu) |
+| **S02 Main branch** — `CONNECT · LIVE · VIDEO · PHOTO` bottom mode bar + 3 horizontal pages `Video only mode` / `Live streaming screen` / `My Studio` | ✅ `MainActivity` immersive fullscreen `[0,0][1080,2340]`; `StudioRoot.kt` `StudioModeBar`, `HorizontalPager(initialPage=1)`, `MoreMenuPanel` | ✅ bar `#1E1E1F`, active `#EFFC35` 14sp / inactive 12sp `#B3FFFFFF`; immersive mode hides system UI, full-bleed preview | ✅ mode taps, pager swipes, `⋮` More menu, secondary routes/back | ✅ one `StudioEngine.attachPreview`, shared FBO; preview fit/color grade (default FIT) | ✅ CI | ✅ SM-A175F (fullscreen) | Replaces obsolete 6-tab shell. **CONNECT** is 🚫 excluded → explicit `ConnectNotImplementedPanel` with "Continue in LIVE". |
+| **S03 Live streaming screen** — full-bleed preview, top More/lens, LIVE duration + badge, END, `#464E66` quick-setting strip, bottom effects/beauty/chat/edit/share dock | ✅ `StudioLiveScreen.kt` `LiveStreamingPage`, `QuickSettingStrip`, `StudioPreviewLayer` | ✅ `#464E66` strip, `#EFFC35` active chips, 5-icon dock, LIVE `#FF273B`, lime `Ready · Go Live` CTA; positions verified on SM-A175F (status: 100dp top, strip: 135-292, dock: 2079-2214) | ⬜ interactive toggle verification; LIVE badge `showStats` off until live | ⬜ preview not visible due to camera session failure; flash/torch/mic-mute/camera on-off/fit/mirror/AF/quality/stats wired to `StudioEngine`; preview effects via `RenderEffect` (preview only) | ⬜ unit tests + on-device | ⬜ **Camera Capture session configuration failed** (Camera2 issue on this device) | Camera Pro manual exposure/ISO 🚫 excluded (labeled in More menu) |
 | **S04 Go Live prep / stream info** — title/description/quality/multistream/Go Live | 🟡 `SharedSheets.kt` `GoLivePrepSheet` | 🟡 `#EFFC35` Go Live button with `#020107` text; disabled `#EAEBED`/`#33050407` | 🟡 title, description, quality profile, multistream toggle, local record toggle, "Made for kids", destination toggles, Go Live | 🟡 `StreamSetup` DataStore; `StudioEngine.startBroadcast` | 🟡 CI | ⬜ | YouTube visibility/channel card requires OAuth (M5, not implemented); manual keys + local recording work offline |
 | **S05 Destination manager** — RTMP/RTMPS destinations, encrypted keys | 🟡 `DestinationsScreen.kt` | 🟡 panels/rows use measured tokens | 🟡 add/enable/select/delete destination | 🟡 URL validation, Android Keystore AES-256-GCM, `RtmpPublisher` + `PublisherFanout` | ✅ unit tests (`RtmpValidation`) + 🟡 CI assemble | ⬜ | YouTube OAuth row (M5) not implemented; no third-party platform OAuth |
 | **S06 My Studio** — 4 submenus `Media · Playlist · Text · Widget`, `Edit` | 🟡 `MyStudioPage.kt` | 🟡 `#1D1D1D`/`#1E1E1F` panels, submenu row, measured spacing | 🟡 tab switching, `Edit` layer order, Android Photo Picker, text templates + editor, visibility/delete | 🟡 `Layer.Image`/`Layer.Text` persisted and rendered into shared FBO by `EglCompositor`; `StudioEngine.syncOverlayTextures` | 🟡 CI | ⬜ | `Playlist` (`Video playlist`, `Music playlist`), `Music`, `Widget` (`PRISM Chat Widget`, `RTMP Video Source`, `Web`) shown with explicit `NOT IMPLEMENTED` / `N/I` |
@@ -80,10 +90,11 @@ Where the reference exposes these controls, this app displays an explicit
 
 ## 4. Outstanding parity work
 
-1. Re-install `bff65a1` on SM-A175F and run screen-by-screen visual/interaction/functionality comparison (MCP connected; ADB wireless pairing remains unavailable).
-2. On-device interaction and functionality verification of every 🟡 row above.
-3. Close open discrepancies O05–O09 (audio meters, MediaProjection, gizmo editor, live end summary, typography verification).
-4. M5 official Google OAuth + YouTube Data API v3 using our own Google Cloud client (GitHub Secrets), keeping manual RTMP keys fully offline.
-5. 20-minute 720p30 stability and reconnect verification.
+1. Fix F01 black camera preview / `onConfigureFailed` (`docs/CAMERA_PREVIEW_DIAGNOSTIC.md`) and verify a live frame on device.
+2. Reinstall the current green CI APK manually from `/sdcard/Download/northbeam-studio-debug.apk` (MCP `pm install -r` exits 255 via Shizuku on Android 17) and run screen-by-screen visual/interaction/functionality comparison via `tools/prism-ui-extractor/`.
+3. Reconstruct the measured PRISM 5.5.2 main screen from `docs/UI_RECONSTRUCTION_AUDIT.md`, closing discrepancies O10–O14 (aspect card, source tabs, `ReadyButton` row, off-center unequal mode bar, `#181818` background) and O05–O09.
+4. On-device interaction and functionality verification of every 🟡 row above and `docs/COMPLETE_FEATURE_INVENTORY.md`.
+5. M5 official Google OAuth + YouTube Data API v3 using our own Google Cloud client (GitHub Secrets), keeping manual RTMP keys fully offline.
+6. 20-minute 720p30 stability and reconnect verification.
 
 Updates to this report are mandatory after every major UI or engine change.

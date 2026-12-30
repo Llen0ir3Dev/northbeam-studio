@@ -648,6 +648,80 @@ def compare(ref_path: Path, ours_path: Path, out_dir: Path) -> dict:
     missing = sorted(t for t in ref_texts - our_texts if len(t) >= 3)
     extra = sorted(t for t in our_texts - ref_texts if len(t) >= 3)
 
+    # Component position / size / spacing differences (pixel-derived estimates)
+    ref_comp = detect_components(ref)
+    our_comp = detect_components(ours_cmp)
+
+    def _center(c):
+        b = c["bounds_px"]
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    def _match(list_a, list_b, threshold):
+        remaining = list(range(len(list_b)))
+        matched = []
+        for i, a in enumerate(list_a):
+            ax, ay = _center(a)
+            best_j, best_d = None, threshold
+            for j in remaining:
+                bx, by = _center(list_b[j])
+                d = math.hypot(ax - bx, ay - by)
+                if d < best_d:
+                    best_d, best_j = d, j
+            if best_j is not None:
+                remaining.remove(best_j)
+                b = list_b[best_j]
+                ab, bb = a["bounds_px"], b["bounds_px"]
+                matched.append({
+                    "ref_bounds_px": ab, "ours_bounds_px": bb,
+                    "dx": bb["x"] - ab["x"], "dy": bb["y"] - ab["y"],
+                    "dw": bb["width"] - ab["width"], "dh": bb["height"] - ab["height"],
+                    "center_distance": round(best_d, 1),
+                })
+        missing = [list_a[i] for i in range(len(list_a))
+                   if not any(m["ref_bounds_px"] == list_a[i]["bounds_px"] for m in matched)]
+        extra = [list_b[j] for j in remaining]
+        return matched, missing, extra
+
+    panel_match, panel_missing, panel_extra = _match(
+        ref_comp["uniform_panels"], our_comp["uniform_panels"], 160)
+    cluster_match, cluster_missing, cluster_extra = _match(
+        ref_comp["detail_clusters"], our_comp["detail_clusters"], 90)
+
+    # Confirmed hierarchy control differences when XML exists next to either PNG
+    hierarchy_diff = None
+    ref_xml = ref_path.parent / "hierarchy.xml"
+    our_xml = ours_path.parent / "hierarchy.xml"
+    if ref_xml.exists() and our_xml.exists():
+        rh = parse_hierarchy(ref_xml)
+        oh = parse_hierarchy(our_xml)
+        def keyed(h):
+            d = {}
+            for n in h["nodes"]:
+                k = (n["text"], n["content_desc"])
+                if any(k):
+                    d.setdefault(k, []).append(n)
+            return d
+        rk, ok = keyed(rh), keyed(oh)
+        h_matched, h_missing, h_extra = [], [], []
+        for k, nodes in rk.items():
+            if k not in ok:
+                h_missing.append({"text": k[0], "content_desc": k[1],
+                                  "bounds_px": nodes[0]["bounds_px"]})
+            else:
+                a, b = nodes[0], ok[k][0]
+                ab, bb = a["bounds_px"], b["bounds_px"]
+                h_matched.append({"text": k[0], "content_desc": k[1],
+                                  "ref_bounds_px": ab, "ours_bounds_px": bb,
+                                  "dx": bb["x"] - ab["x"], "dy": bb["y"] - ab["y"],
+                                  "dw": bb["width"] - ab["width"], "dh": bb["height"] - ab["height"]})
+        for k, nodes in ok.items():
+            if k not in rk:
+                h_extra.append({"text": k[0], "content_desc": k[1],
+                                "bounds_px": nodes[0]["bounds_px"]})
+        hierarchy_diff = {"matched": h_matched, "missing_in_ours": h_missing,
+                          "extra_in_ours": h_extra,
+                          "method": "uiautomator_hierarchy_keyed_by_text_and_content_desc"}
+
     # Output images
     diff_img = Image.fromarray(np.clip(diff * 2, 0, 255).astype(np.uint8))
     diff_img.save(out_dir / "diff.png")
@@ -663,6 +737,12 @@ def compare(ref_path: Path, ours_path: Path, out_dir: Path) -> dict:
         "band_color_diffs": band_diffs,
         "ocr_missing_in_ours": missing,
         "ocr_extra_in_ours": extra,
+        "component_diffs": {
+            "uniform_panels": {"matched": panel_match, "missing_in_ours": panel_missing, "extra_in_ours": panel_extra},
+            "detail_clusters": {"matched": cluster_match, "missing_in_ours": cluster_missing, "extra_in_ours": cluster_extra},
+            "method": "pixel_uniform_runs_and_edge_connected_components",
+        },
+        "hierarchy_diff": hierarchy_diff,
         "outputs": {"diff": str(out_dir / "diff.png"), "overlay": str(out_dir / "overlay.png")},
     }
     (out_dir / "comparison.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
@@ -681,7 +761,29 @@ def compare(ref_path: Path, ours_path: Path, out_dir: Path) -> dict:
     lines += ["", "## OCR TEXT DIFFERENCE", "",
               f"- Missing in ours: {missing or 'none'}",
               f"- Extra in ours: {extra or 'none'}", "",
-              "## VERDICT",
+              "## COMPONENT POSITION / SIZE DIFFERENCES (estimated from pixels)", "",
+              f"- Matched uniform panels: {len(panel_match)} | missing: {len(panel_missing)} | extra: {len(panel_extra)}",
+              f"- Matched detail clusters: {len(cluster_match)} | missing: {len(cluster_missing)} | extra: {len(cluster_extra)}",
+              "", "| Ref panel bounds | Ours panel bounds | Δx | Δy | Δw | Δh | Center Δ |",
+              "|------------------|-------------------|----|----|----|----|----------|"]
+    for m in panel_match[:24]:
+        a, b = m["ref_bounds_px"], m["ours_bounds_px"]
+        lines.append(f"| [{a['x']},{a['y']}][{a['x']+a['width']},{a['y']+a['height']}] | "
+                     f"[{b['x']},{b['y']}][{b['x']+b['width']},{b['y']+b['height']}] | "
+                     f"{m['dx']:+d} | {m['dy']:+d} | {m['dw']:+d} | {m['dh']:+d} | {m['center_distance']} |")
+    if hierarchy_diff:
+        lines += ["", "## CONFIRMED HIERARCHY CONTROL DIFFERENCES (UIAutomator XML)", "",
+                  "| Text / content-desc | Ref bounds | Ours bounds | Δx | Δy | Δw | Δh |",
+                  "|----------------------|------------|-------------|----|----|----|----|"]
+        for m in hierarchy_diff["matched"][:40]:
+            a, b = m["ref_bounds_px"], m["ours_bounds_px"]
+            label = m["text"] or m["content_desc"]
+            lines.append(f"| `{label}` | [{a['x']},{a['y']}][{a['x']+a['width']},{a['y']+a['height']}] | "
+                         f"[{b['x']},{b['y']}][{b['x']+b['width']},{b['y']+b['height']}] | "
+                         f"{m['dx']:+d} | {m['dy']:+d} | {m['dw']:+d} | {m['dh']:+d} |")
+        lines += ["", f"- Missing controls in ours: {hierarchy_diff['missing_in_ours'] or 'none'}",
+                  f"- Extra controls in ours: {hierarchy_diff['extra_in_ours'] or 'none'}"]
+    lines += ["", "## VERDICT",
               "Major discrepancies remain" if (pixel_diff_pct > 20 or missing) else "Minor discrepancies",
               ""]
     (out_dir / "comparison_report.md").write_text("\n".join(lines))
@@ -707,7 +809,8 @@ def main():
         print(f"Wrote {args.out}/visual_description.md")
     else:
         r = compare(args.reference, args.ours, args.out)
-        print(json.dumps({k: v for k, v in r.items() if k != "band_color_diffs"}, indent=2))
+        print(json.dumps({k: v for k, v in r.items()
+                          if k not in ("band_color_diffs", "component_diffs", "hierarchy_diff")}, indent=2))
 
 
 if __name__ == "__main__":
