@@ -153,11 +153,11 @@ class EglCompositor(
 
             listOf(previewSurface, encoderSurface).filter { it != EGL14.EGL_NO_SURFACE }.forEachIndexed { index, target ->
                 if (EGL14.eglMakeCurrent(display, target, target, context)) {
-                    val dims = IntArray(2)
-                    val ok = EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, dims, 0,
-                        EGL14.EGL_HEIGHT, dims, 1)
-                    val sw = if (ok && dims[0] > 0) dims[0] else width
-                    val sh = if (ok && dims[1] > 0) dims[1] else height
+                    val dims = IntArray(1)
+                    val okW = EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, dims, 0)
+                    val sw = if (okW && dims[0] > 0) dims[0] else width
+                    val okH = EGL14.eglQuerySurface(display, target, EGL14.EGL_HEIGHT, dims, 0)
+                    val sh = if (okH && dims[0] > 0) dims[0] else height
                     // The encoder always matches the FBO aspect; preview follows FIT/FILL.
                     val cover = index == 1 || previewCover
                     val scale = if (cover) maxOf(sw.toFloat() / width, sh.toFloat() / height)

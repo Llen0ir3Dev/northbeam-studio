@@ -35,5 +35,9 @@ logs/
 .env
 *.base64
 
+# Visual extraction generated artifacts (screenshots & JSON reports)
+tools/prism-ui-extractor/output/
+__pycache__/
+
 # Do not ignore gradle wrapper
 !gradle/wrapper/gradle-wrapper.jar
