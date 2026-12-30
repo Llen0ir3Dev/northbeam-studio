@@ -2,6 +2,7 @@ package dev.northbeam.camera2
 
 import android.content.Context
 import android.graphics.Matrix
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
@@ -13,8 +14,10 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.MeteringRectangle
+import android.hardware.camera2.params.StreamConfigurationMap
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import android.util.Range
 import android.util.Size
 import android.view.Surface
@@ -69,44 +72,96 @@ class CameraSession(private val context: Context) {
 
     fun characteristicsFor(id: String): CameraCharacteristics? = runCatching { manager?.getCameraCharacteristics(id) }.getOrNull()
 
+    private var generation = 0
+
     fun open(cameraId: String, surface: Surface, targetSize: Size) {
         val mgr = manager ?: run {
             emit(CameraState.ERROR, "CameraManager unavailable")
             return
         }
-        closeDeviceOnly()
-        this.cameraId = cameraId
-        this.characteristics = characteristicsFor(cameraId)
-        emit(CameraState.OPENING, null)
-        try {
-            mgr.openCamera(cameraId, object : CameraDevice.StateCallback() {
-                override fun onOpened(camera: CameraDevice) {
-                    device = camera
-                    createSession(camera, surface, targetSize)
-                }
+        val gen = ++generation
+        // All camera state transitions happen on the dedicated camera thread so
+        // a stale onOpened/onConfigured callback from a previous open cannot
+        // race with a newer session (a known cause of onConfigureFailed).
+        handler.post {
+            if (gen != generation) return@post
+            closeDeviceOnlyLocked()
+            this.cameraId = cameraId
+            this.characteristics = characteristicsFor(cameraId)
+            emit(CameraState.OPENING, null)
 
-                override fun onDisconnected(camera: CameraDevice) {
-                    camera.close()
-                    device = null
-                    emit(CameraState.CLOSED, "Camera disconnected")
-                }
+            val map: StreamConfigurationMap? = runCatching {
+                characteristics?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            }.getOrNull()
+            val sizes = runCatching {
+                map?.getOutputSizes(SurfaceTexture::class.java)?.toList()
+            }.getOrDefault(emptyList()).orEmpty()
+            val chosen = chooseSize(sizes, targetSize)
+            val sized = runCatching { surface.setDefaultBufferSize(chosen.width, chosen.height) }
+            Log.i(TAG, "open gen=$gen id=$cameraId target=${targetSize.width}x${targetSize.height} " +
+                "chosen=${chosen.width}x${chosen.height} sized=${sized.isSuccess} " +
+                "available=${sizes.joinToString { "${it.width}x${it.height}" }}")
+            if (sizes.isNotEmpty() && !sizes.contains(chosen)) {
+                Log.w(TAG, "Chosen preview size is not in HAL output size list; configure may fail")
+            }
+            try {
+                mgr.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                    override fun onOpened(camera: CameraDevice) {
+                        if (gen != generation) {
+                            camera.close()
+                            return
+                        }
+                        device = camera
+                        createSession(camera, surface, chosen, gen, template = CameraDevice.TEMPLATE_PREVIEW)
+                    }
 
-                override fun onError(camera: CameraDevice, error: Int) {
-                    camera.close()
-                    device = null
-                    emit(CameraState.ERROR, "Camera open error $error")
-                }
-            }, handler)
-        } catch (e: SecurityException) {
-            emit(CameraState.ERROR, "CAMERA permission denied")
-        } catch (e: Exception) {
-            emit(CameraState.ERROR, e.message ?: "Camera open failed")
+                    override fun onDisconnected(camera: CameraDevice) {
+                        camera.close()
+                        if (gen == generation) {
+                            device = null
+                            emit(CameraState.CLOSED, "Camera disconnected")
+                        }
+                    }
+
+                    override fun onError(camera: CameraDevice, error: Int) {
+                        camera.close()
+                        if (gen == generation) {
+                            device = null
+                            emit(CameraState.ERROR, "Camera open error $error")
+                        }
+                    }
+                }, handler)
+            } catch (e: SecurityException) {
+                emit(CameraState.ERROR, "CAMERA permission denied")
+            } catch (e: Exception) {
+                Log.e(TAG, "openCamera failed", e)
+                emit(CameraState.ERROR, e.message ?: "Camera open failed")
+            }
         }
     }
 
-    private fun createSession(camera: CameraDevice, surface: Surface, targetSize: Size) {
+    private fun chooseSize(sizes: List<Size>, target: Size): Size {
+        if (sizes.isEmpty()) return target
+        // Prefer exact or closest area to the requested encoding size, capped
+        // by the largest HAL-advertised SurfaceTexture size.
+        return sizes.minByOrNull { s ->
+            val areaDiff = kotlin.math.abs(s.width.toLong() * s.height - target.width.toLong() * target.height)
+            val aspectDiff = kotlin.math.abs(
+                (s.width.toFloat() / s.height) - (target.width.toFloat() / target.height)
+            )
+            areaDiff + (aspectDiff * 100_000L).toLong()
+        } ?: sizes.first()
+    }
+
+    private fun createSession(
+        camera: CameraDevice,
+        surface: Surface,
+        chosen: Size,
+        gen: Int,
+        template: Int,
+    ) {
         try {
-            val builder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+            val builder = camera.createCaptureRequest(template).apply {
                 addTarget(surface)
                 val af = characteristics?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()
                 if (CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO in af) {
@@ -117,22 +172,52 @@ class CameraSession(private val context: Context) {
             requestBuilder = builder
             camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
+                    if (gen != generation) {
+                        session.close()
+                        return
+                    }
                     captureSession = session
                     applyZoomLocked()
                     applyFlashLocked()
                     runCatching { session.setRepeatingRequest(builder.build(), null, handler) }
-                        .onFailure { emit(CameraState.ERROR, "Preview start failed: ${it.message}") }
-                        .onSuccess { emit(CameraState.ACTIVE, null) }
+                        .onFailure {
+                            Log.e(TAG, "setRepeatingRequest failed (${chosen.width}x${chosen.height}, template=$template)", it)
+                            emit(CameraState.ERROR, "Preview start failed: ${it.message}")
+                        }
+                        .onSuccess {
+                            Log.i(TAG, "Preview ACTIVE ${chosen.width}x${chosen.height} template=$template")
+                            emit(CameraState.ACTIVE, null)
+                        }
                 }
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
-                    emit(CameraState.ERROR, "Capture session configuration failed")
+                    if (gen != generation) return
+                    Log.e(TAG, "onConfigureFailed size=${chosen.width}x${chosen.height} template=$template " +
+                        "surface=${surface.isValid} format=${surfaceFormatName(surface)}")
+                    // Some HALs reject TEMPLATE_PREVIEW to a SurfaceTexture at
+                    // record resolution; retry once with TEMPLATE_RECORD on the
+                    // same live camera before reporting an error.
+                    if (template == CameraDevice.TEMPLATE_PREVIEW) {
+                        Log.w(TAG, "Retrying capture session with TEMPLATE_RECORD")
+                        createSession(camera, surface, chosen, gen, CameraDevice.TEMPLATE_RECORD)
+                    } else {
+                        emit(CameraState.ERROR, "Capture session configuration failed at ${chosen.width}x${chosen.height}")
+                    }
                 }
             }, handler)
         } catch (e: Exception) {
+            Log.e(TAG, "createCaptureSession threw", e)
             emit(CameraState.ERROR, e.message ?: "Capture session creation failed")
         }
     }
+
+    private fun surfaceFormatName(surface: Surface): String = runCatching {
+        when (val fmt = surface.format()) {
+            PixelFormat.RGBA_8888 -> "RGBA_8888"
+            PixelFormat.RGBX_8888 -> "RGBX_8888"
+            else -> "format=$fmt"
+        }
+    }.getOrDefault("unknown")
 
     fun switchCamera(surface: Surface, targetSize: Size): String? {
         val ids = availableCameraIds()
@@ -266,12 +351,15 @@ class CameraSession(private val context: Context) {
     }
 
     fun close() {
-        closeDeviceOnly()
+        generation++
         mainScope.cancel()
-        thread.quitSafely()
+        handler.post {
+            closeDeviceOnlyLocked()
+            thread.quitSafely()
+        }
     }
 
-    private fun closeDeviceOnly() {
+    private fun closeDeviceOnlyLocked() {
         runCatching { captureSession?.close() }
         runCatching { device?.close() }
         captureSession = null
@@ -286,6 +374,8 @@ class CameraSession(private val context: Context) {
     }
 
     companion object {
+        private const val TAG = "NorthbeamCamera"
+
         /** Configure a TextureView transform so the camera preview fills the view upright. */
         fun updateTextureTransform(
             view: TextureView,

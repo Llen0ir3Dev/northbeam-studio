@@ -123,11 +123,20 @@ def cmd_capture(args):
         launch_res = c.call("android_launch_app", {"package_name": args.package})
         launch_text, _ = extract_text_and_image(launch_res)
         (out / "mcp_launch.txt").write_text(launch_text)
-        # allow window to settle using the MCP dump call itself (no sleep needed;
-        # uiautomator dump takes ~1s on device)
-        c.call("android_ui_dump")
-    dump_res = c.call("android_ui_dump")
-    dump_text, _ = extract_text_and_image(dump_res)
+    # Verify the foreground hierarchy belongs to the expected package; retry
+    # (the device can briefly show Termux/launcher while a launch settles).
+    expected = args.package
+    dump_text = ""
+    for attempt in range(4):
+        c.call("android_screenshot")  # acts as a short settle operation on device
+        dump_res = c.call("android_ui_dump")
+        dump_text, _ = extract_text_and_image(dump_res)
+        if not expected or f'package="{expected}"' in dump_text:
+            break
+        if args.package:
+            c.call("android_launch_app", {"package_name": args.package})
+    else:
+        raise RuntimeError(f"Foreground app never matched {expected}; last hierarchy saved to {out / 'hierarchy.xml'}")
     (out / "hierarchy.xml").write_text(dump_text)
     shot_res = c.call("android_screenshot")
     shot_text, img = extract_text_and_image(shot_res)
