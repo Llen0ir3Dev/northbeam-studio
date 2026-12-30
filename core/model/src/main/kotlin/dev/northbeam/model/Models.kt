@@ -152,7 +152,7 @@ enum class PreviewFit { FIT, FILL }
 @Serializable
 data class AppSettings(
     val darkTheme: Boolean = true,
-    val previewFit: PreviewFit = PreviewFit.FILL,
+    val previewFit: PreviewFit = PreviewFit.FIT,
     val autoRotate: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val showHealthHud: Boolean = true,
