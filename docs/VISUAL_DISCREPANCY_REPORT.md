@@ -57,6 +57,21 @@ Target device: Samsung Galaxy A17 4G (SM-A175F), 360×760 dp portrait.
 | O08 | S16 live end summary | Duration, bitrate, share | Implemented `EndLiveSheet` 3-second countdown + Cancel/End now per official guide; no post-stream summary screen | Planned | Add duration/bitrate/share summary after on-device live verification. |
 | O09 | Typography | System Roboto; 12/14sp nav, no bundled app fonts | System Roboto via Material3 Typography; exact 12sp inactive / 14sp active nav labels | Low | Font family cannot be measured from APK (no packaged font assets); on-device comparison pending. |
 
+## Open discrepancies from real PRISM 5.5.2 device capture (2026-12-30)
+
+Measured by `tools/prism-ui-extractor/` from MCP `android_screenshot` +
+`android_ui_dump` (65 nodes) on `com.prism.live` 5.5.2, SM-A175F 1080×2340.
+Full structured evidence: `tools/prism-ui-extractor/output/prism_live_capture/`
+and `docs/UI_RECONSTRUCTION_AUDIT.md`.
+
+| ID | Area | Reference (measured px) | Current implementation | Priority |
+|---|---|---|---|---|
+| O10 | Initial main screen structure | Camera-off setup state: 9:16 aspect card `[401,611][679,1106]`, `9:16` `[499,834][582,883]`, `edit_icon` `[561,595][696,730]`, aspect text `[335,1134][744,1220]`, `Screensaver` `[368,1251][582,1298]` + toggle `[591,1207][726,1342]` | `StudioRoot.kt` opens `HorizontalPager` initialPage 1 (`LiveStreamingPage`); no aspect card / screensaver setup state | **P0** |
+| O11 | Source tabs | `Screen` (disabled) `[302,1703][437,1838]`, `Camera` `[471,1703][606,1838]`, `VTuber` `[643,1703][778,1838]` | No source tabs in initial page | **P0** |
+| O12 | Ready row | Left circle `[149,1874][284,2009]`, `ReadyButton` `[329,1870][751,2011]`, right circle (disabled) `[797,1874][932,2009]` | Lime `Ready · Go Live` CTA in `StudioLiveScreen.kt` at different bounds; left/right circles absent | **P0** |
+| O13 | Bottom mode bar geometry | Off-center 794 px wide `[211,2079][1005,2214]`, unequal segments CONNECT 253 / LIVE 153 / VIDEO 184 / PHOTO 204 px | `StudioModeBar` uses 4 equal `weight(1f)` columns across full width | **P1** |
+| O14 | Background / band profile | Dominant `#181818` (78.4%), solid bands y 292–585 and y 1365–1657 | Current `#000000` dominant (black preview failure) | **P0** |
+
 ## Visual QA checklist (each verification run)
 
 - [ ] `NorthbeamTokens` is the single source of colors, spacing, shapes, typography.

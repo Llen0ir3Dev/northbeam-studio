@@ -142,7 +142,9 @@ class StudioEngine(
             compositor?.setCameraBufferSize(quality.width, quality.height)
         }
         camera.cameraId?.let { id ->
-            compositor?.cameraSurface?.let { camera.open(id, it, Size(quality.width, quality.height)) }
+            compositor?.cameraSurface?.let { s ->
+                camera.open(id, s, Size(quality.width, quality.height), compositor?.cameraTextureSurface)
+            }
         }
     }
 
@@ -189,7 +191,9 @@ class StudioEngine(
         renderHandler.post {
             val comp = compositor ?: return@post
             updateCameraTransform(comp, next)
-            comp.cameraSurface?.let { camera.open(next, it, Size(quality.width, quality.height)) }
+            comp.cameraSurface?.let { s ->
+                camera.open(next, s, Size(quality.width, quality.height), comp.cameraTextureSurface)
+            }
         }
         return next
     }
@@ -364,7 +368,7 @@ class StudioEngine(
         } ?: ids.firstOrNull() ?: return
         updateCameraTransform(comp, id)
         val surface = comp.cameraSurface ?: return
-        camera.open(id, surface, Size(quality.width, quality.height))
+        camera.open(id, surface, Size(quality.width, quality.height), comp.cameraTextureSurface)
     }
 
     private fun updateCameraTransform(comp: EglCompositor, cameraId: String) {

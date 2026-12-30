@@ -2,7 +2,6 @@ package dev.northbeam.camera2
 
 import android.content.Context
 import android.graphics.Matrix
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
@@ -74,7 +73,7 @@ class CameraSession(private val context: Context) {
 
     private var generation = 0
 
-    fun open(cameraId: String, surface: Surface, targetSize: Size) {
+    fun open(cameraId: String, surface: Surface, targetSize: Size, surfaceTexture: SurfaceTexture? = null) {
         val mgr = manager ?: run {
             emit(CameraState.ERROR, "CameraManager unavailable")
             return
@@ -97,10 +96,10 @@ class CameraSession(private val context: Context) {
                 map?.getOutputSizes(SurfaceTexture::class.java)?.toList()
             }.getOrDefault(emptyList()).orEmpty()
             val chosen = chooseSize(sizes, targetSize)
-            val sized = runCatching { surface.setDefaultBufferSize(chosen.width, chosen.height) }
+            val sized = runCatching { surfaceTexture?.setDefaultBufferSize(chosen.width, chosen.height) }
             Log.i(TAG, "open gen=$gen id=$cameraId target=${targetSize.width}x${targetSize.height} " +
-                "chosen=${chosen.width}x${chosen.height} sized=${sized.isSuccess} " +
-                "available=${sizes.joinToString { "${it.width}x${it.height}" }}")
+                "chosen=${chosen.width}x${chosen.height} surfaceValid=${surface.isValid} genId=${surface.generationId} " +
+                "sized=${sized.isSuccess} available=${sizes.joinToString { "${it.width}x${it.height}" }}")
             if (sizes.isNotEmpty() && !sizes.contains(chosen)) {
                 Log.w(TAG, "Chosen preview size is not in HAL output size list; configure may fail")
             }
@@ -193,7 +192,7 @@ class CameraSession(private val context: Context) {
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     if (gen != generation) return
                     Log.e(TAG, "onConfigureFailed size=${chosen.width}x${chosen.height} template=$template " +
-                        "surface=${surface.isValid} format=${surfaceFormatName(surface)}")
+                        "surfaceValid=${surface.isValid} genId=${surface.generationId}")
                     // Some HALs reject TEMPLATE_PREVIEW to a SurfaceTexture at
                     // record resolution; retry once with TEMPLATE_RECORD on the
                     // same live camera before reporting an error.
@@ -210,14 +209,6 @@ class CameraSession(private val context: Context) {
             emit(CameraState.ERROR, e.message ?: "Capture session creation failed")
         }
     }
-
-    private fun surfaceFormatName(surface: Surface): String = runCatching {
-        when (val fmt = surface.format()) {
-            PixelFormat.RGBA_8888 -> "RGBA_8888"
-            PixelFormat.RGBX_8888 -> "RGBX_8888"
-            else -> "format=$fmt"
-        }
-    }.getOrDefault("unknown")
 
     fun switchCamera(surface: Surface, targetSize: Size): String? {
         val ids = availableCameraIds()

@@ -56,6 +56,7 @@ class EglCompositor(
     private val lock = Any()
 
     val cameraSurface: Surface? get() = cameraOutputSurface
+    val cameraTextureSurface: SurfaceTexture? get() = cameraSurfaceTexture
 
     /** Camera rotation (degrees) and mirror flag applied when sampling the external texture. */
     fun setCameraTransform(rotationDeg: Float, mirror: Boolean) {
